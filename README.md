@@ -2,38 +2,122 @@
 
 Highlight is an iPadOS reading and study companion for English–Turkish vocabulary. Draw a freehand highlighter stroke over a word or phrase with Apple Pencil; Highlight extracts the covered text, looks it up in an offline dictionary, and keeps a per-document vocabulary list for review.
 
-## System overview
-
-Highlight is made of four parts:
+## Parts
 
 | Part | Type | Responsibility |
 | --- | --- | --- |
 | **HighlightCore** | Swift Package | Shared models, offline dictionary access, stroke geometry, highlight/vocabulary persistence, converter client. |
 | **Offline EN–TR Dictionary** | SQLite database | Read-only English–Turkish dictionary queried by normalized headword with lemmatized fallbacks. |
-| **PPTX → PDF Converter Service** | LibreOffice service | Converts uploaded `.pptx` decks to PDF over `POST /convert`; the app caches results for offline reading. |
+| **PPTX → PDF Converter Service** | FastAPI + LibreOffice | Converts uploaded `.pptx` decks to PDF over `POST /convert`; the app caches results for offline reading. |
 | **Highlight iPadOS App** | SwiftUI app | Apple Pencil freehand highlighter, word extraction, dictionary popover, vocabulary review, Web-to-PDF capture. |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for design details.
 
 ## Repository layout
 
 ```
-Packages/HighlightCore/   Swift package with shared logic and XCTest coverage
+Packages/HighlightCore/   Swift package with shared logic and Swift Testing coverage
+App/                      iPadOS SwiftUI app; App/project.yml is the XcodeGen spec
+Resources/en_tr.sqlite    Offline EN–TR SQLite dictionary bundled with the app
+tools/                    Dictionary builder (build_dict.py), seed data and tests
+converter-service/        FastAPI + LibreOffice PPTX → PDF service, Dockerfile and tests
 ```
-
-The iPadOS app, converter service and dictionary tooling are added in later milestones.
 
 ## Requirements
 
-- Xcode 15 or newer, Swift 5.9+
-- iPadOS 17 for the app; macOS 14+ for running package tests
-- Python 3.11+ and LibreOffice for the converter service (later milestone)
+- Xcode 16+ (iOS 17 SDK) and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) for the app
+- Swift 5.9+; macOS 14+ for running package tests
+- Python 3.11+ for dictionary tooling and the converter service
+- LibreOffice (`soffice`) for PPTX conversion; Docker optional
 
-## Development
+## Quickstart
+
+### 1. HighlightCore tests
+
+With Xcode 16+:
 
 ```sh
-cd Packages/HighlightCore
-swift test
+swift test --package-path Packages/HighlightCore
 ```
+
+With CommandLineTools only (the Swift Testing macro plugin ships under `.../host/plugins/testing`):
+
+```sh
+DYLD_LIBRARY_PATH=/Library/Developer/CommandLineTools/usr/lib/swift/host \
+  swift test --package-path Packages/HighlightCore \
+  -Xswiftc -plugin-path \
+  -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+```
+
+### 2. Offline EN–TR dictionary
+
+Rebuild the starter database from the bundled seed (150 entries):
+
+```sh
+python3 tools/build_dict.py --seed tools/seed_en_tr.jsonl --output Resources/en_tr.sqlite
+```
+
+Build the full dictionary from the English Wiktionary dump (kaikki.org, ~500 MB):
+
+```sh
+curl -LO https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
+python3 tools/build_dict.py \
+  --seed tools/seed_en_tr.jsonl \
+  --kaikki kaikki.org-dictionary-English.jsonl.gz \
+  --output Resources/en_tr.sqlite
+```
+
+Run the builder tests:
+
+```sh
+python3 tools/test_build_dict.py
+```
+
+### 3. PPTX → PDF converter service
+
+Run locally with uvicorn:
+
+```sh
+cd converter-service
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8080
+```
+
+Or with Docker:
+
+```sh
+docker build -t highlight-converter converter-service
+docker run --rm -p 8080:8080 highlight-converter
+```
+
+Run the converter tests (from the repository root):
+
+```sh
+python3 converter-service/tests/test_converter.py -v
+```
+
+The FastAPI endpoint tests are skipped unless `fastapi`, `httpx` and `python-multipart` are installed.
+
+### 4. iPadOS app
+
+Generate the Xcode project and open it:
+
+```sh
+cd App
+xcodegen generate
+open Highlight.xcodeproj
+```
+
+Select an iPad device or Simulator destination and run the `Highlight` scheme. In the reader:
+
+- **Apple Pencil** draws highlighter strokes directly; a finger pans and zooms the PDF (and taps existing highlights).
+- The **Parmakla Boyama** toolbar toggle enables finger drawing as well.
+- **Import Web Article** accepts an http(s) URL, extracts the readable article and saves it to the library as a PDF.
+
+The app expects the converter at `http://localhost:8080` by default; change it in the library's converter settings when running on a physical iPad.
 
 ## Status
 
-Milestone 1: HighlightCore foundation (dictionary, highlighting, persistence and converter client) with XCTest coverage.
+All four parts are implemented: HighlightCore, the offline EN–TR dictionary, the PPTX → PDF converter service and the iPadOS app.

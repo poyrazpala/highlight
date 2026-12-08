@@ -1,0 +1,150 @@
+{"headword": "water", "pos": "noun", "ipa": "ˈwɔːtər", "meanings": ["su"], "examples": ["Drink plenty of water."], "freq_rank": 120}
+{"headword": "house", "pos": "noun", "ipa": "haʊs", "meanings": ["ev", "konut"], "examples": ["They bought a new house."], "freq_rank": 180}
+{"headword": "friend", "pos": "noun", "ipa": "frend", "meanings": ["arkadaş", "dost"], "examples": ["She is my best friend."], "freq_rank": 150}
+{"headword": "book", "pos": "noun", "ipa": "bʊk", "meanings": ["kitap"], "examples": ["I read a book every week."], "freq_rank": 170}
+{"headword": "time", "pos": "noun", "ipa": "taɪm", "meanings": ["zaman", "vakit"], "examples": ["We do not have much time."], "freq_rank": 60}
+{"headword": "day", "pos": "noun", "ipa": "deɪ", "meanings": ["gün"], "examples": ["It was a sunny day."], "freq_rank": 55}
+{"headword": "people", "pos": "noun", "ipa": "ˈpiːpəl", "meanings": ["insanlar", "halk"], "examples": ["Many people attended the meeting."], "freq_rank": 65}
+{"headword": "world", "pos": "noun", "ipa": "wɜːrld", "meanings": ["dünya"], "examples": ["She wants to travel the world."], "freq_rank": 90}
+{"headword": "life", "pos": "noun", "ipa": "laɪf", "meanings": ["yaşam", "hayat"], "examples": ["Life is full of surprises."], "freq_rank": 80}
+{"headword": "hand", "pos": "noun", "ipa": "hænd", "meanings": ["el"], "examples": ["Raise your hand if you agree."], "freq_rank": 140}
+{"headword": "eye", "pos": "noun", "ipa": "aɪ", "meanings": ["göz"], "examples": ["Keep an eye on the children."], "freq_rank": 160}
+{"headword": "word", "pos": "noun", "ipa": "wɜːrd", "meanings": ["kelime", "söz"], "examples": ["I do not know this word."], "freq_rank": 130}
+{"headword": "food", "pos": "noun", "ipa": "fuːd", "meanings": ["yiyecek", "gıda"], "examples": ["The food was delicious."], "freq_rank": 110}
+{"headword": "work", "pos": "verb", "ipa": "wɜːrk", "meanings": ["çalışmak", "iş yapmak"], "examples": ["I work from home on Fridays."], "freq_rank": 70}
+{"headword": "help", "pos": "verb", "ipa": "help", "meanings": ["yardım etmek"], "examples": ["Can you help me carry this?"], "freq_rank": 100}
+{"headword": "need", "pos": "verb", "ipa": "niːd", "meanings": ["ihtiyaç duymak", "gereksinmek"], "examples": ["We need more time."], "freq_rank": 75}
+{"headword": "think", "pos": "verb", "ipa": "θɪŋk", "meanings": ["düşünmek", "sanmak"], "examples": ["I think you are right."], "freq_rank": 50}
+{"headword": "know", "pos": "verb", "ipa": "noʊ", "meanings": ["bilmek", "tanımak"], "examples": ["Do you know the answer?"], "freq_rank": 45}
+{"headword": "see", "pos": "verb", "ipa": "siː", "meanings": ["görmek"], "examples": ["I can see the mountains from here."], "freq_rank": 40}
+{"headword": "run", "pos": "verb", "ipa": "rʌn", "meanings": ["koşmak", "çalıştırmak", "işletmek"], "examples": ["She runs every morning."], "freq_rank": 85}
+{"headword": "hypothesis", "pos": "noun", "ipa": "haɪˈpɑːθəsɪs", "meanings": ["hipotez", "varsayım"], "examples": ["The data supported the hypothesis."], "freq_rank": 1800}
+{"headword": "algorithm", "pos": "noun", "ipa": "ˈælɡərɪðəm", "meanings": ["algoritma"], "examples": ["The algorithm sorts the list efficiently."], "freq_rank": 2200}
+{"headword": "paradigm", "pos": "noun", "ipa": "ˈpærədaɪm", "meanings": ["paradigma", "model"], "examples": ["The discovery changed the scientific paradigm."], "freq_rank": 3200}
+{"headword": "phenomenon", "pos": "noun", "ipa": "fəˈnɑːmɪnən", "meanings": ["olgu", "fenomen"], "examples": ["The phenomenon is still not fully understood."], "freq_rank": 2400}
+{"headword": "mechanism", "pos": "noun", "ipa": "ˈmekənɪzəm", "meanings": ["mekanizma", "düzenek"], "examples": ["The mechanism behind the reaction is complex."], "freq_rank": 2000}
+{"headword": "approach", "pos": "noun", "ipa": "əˈproʊtʃ", "meanings": ["yaklaşım", "yaklaşma"], "examples": ["We need a different approach to the problem."], "freq_rank": 900}
+{"headword": "benefit", "pos": "noun", "ipa": "ˈbenɪfɪt", "meanings": ["fayda", "yarar"], "examples": ["Regular exercise has many benefits."], "freq_rank": 1100}
+{"headword": "concept", "pos": "noun", "ipa": "ˈkɑːnsept", "meanings": ["kavram"], "examples": ["The concept is easy to explain."], "freq_rank": 1200}
+{"headword": "context", "pos": "noun", "ipa": "ˈkɑːntekst", "meanings": ["bağlam", "ortam"], "examples": ["The word has a different meaning in this context."], "freq_rank": 1300}
+{"headword": "contrast", "pos": "noun", "ipa": "ˈkɑːntræst", "meanings": ["karşıtlık", "zıtlık"], "examples": ["There is a sharp contrast between the two styles."], "freq_rank": 1900}
+{"headword": "factor", "pos": "noun", "ipa": "ˈfæktər", "meanings": ["etken", "faktör"], "examples": ["Cost is an important factor in the decision."], "freq_rank": 1000}
+{"headword": "function", "pos": "noun", "ipa": "ˈfʌŋkʃən", "meanings": ["işlev", "fonksiyon"], "examples": ["The function returns a list of names."], "freq_rank": 950}
+{"headword": "method", "pos": "noun", "ipa": "ˈmeθəd", "meanings": ["yöntem"], "examples": ["The method was tested on a large sample."], "freq_rank": 800}
+{"headword": "percent", "pos": "noun", "ipa": "pərˈsent", "meanings": ["yüzde"], "examples": ["Nearly forty percent of students agreed."], "freq_rank": 700}
+{"headword": "policy", "pos": "noun", "ipa": "ˈpɑːləsi", "meanings": ["politika", "ilke"], "examples": ["The government announced a new policy."], "freq_rank": 850}
+{"headword": "principle", "pos": "noun", "ipa": "ˈprɪnsəpəl", "meanings": ["ilke", "prensip"], "examples": ["The design follows a simple principle."], "freq_rank": 1400}
+{"headword": "process", "pos": "noun", "ipa": "ˈprɑːses", "meanings": ["süreç", "işlem"], "examples": ["Learning is a gradual process."], "freq_rank": 600}
+{"headword": "research", "pos": "noun", "ipa": "rɪˈsɜːrtʃ", "meanings": ["araştırma"], "examples": ["Her research focuses on memory."], "freq_rank": 750}
+{"headword": "role", "pos": "noun", "ipa": "roʊl", "meanings": ["rol"], "examples": ["Teachers play a key role in motivation."], "freq_rank": 650}
+{"headword": "section", "pos": "noun", "ipa": "ˈsekʃən", "meanings": ["bölüm", "kısım"], "examples": ["See the first section of the report."], "freq_rank": 550}
+{"headword": "source", "pos": "noun", "ipa": "sɔːrs", "meanings": ["kaynak"], "examples": ["The article cites several sources."], "freq_rank": 620}
+{"headword": "structure", "pos": "noun", "ipa": "ˈstrʌktʃər", "meanings": ["yapı"], "examples": ["The structure of the essay is clear."], "freq_rank": 780}
+{"headword": "theory", "pos": "noun", "ipa": "ˈθɪri", "meanings": ["kuram", "teori"], "examples": ["The theory has not been tested yet."], "freq_rank": 680}
+{"headword": "analysis", "pos": "noun", "ipa": "əˈnæləsɪs", "meanings": ["çözümleme", "analiz"], "examples": ["The analysis revealed a strong pattern."], "freq_rank": 900}
+{"headword": "data", "pos": "noun", "ipa": "ˈdeɪtə", "meanings": ["veri", "veriler"], "examples": ["The data were collected over six months."], "freq_rank": 500}
+{"headword": "evidence", "pos": "noun", "ipa": "ˈevɪdəns", "meanings": ["kanıt", "bulgu"], "examples": ["There is little evidence for this claim."], "freq_rank": 820}
+{"headword": "variable", "pos": "noun", "ipa": "ˈveriəbəl", "meanings": ["değişken"], "examples": ["Age was the most important variable."], "freq_rank": 1600}
+{"headword": "experiment", "pos": "noun", "ipa": "ɪkˈsperɪmənt", "meanings": ["deney"], "examples": ["The experiment was repeated three times."], "freq_rank": 1250}
+{"headword": "result", "pos": "noun", "ipa": "rɪˈzʌlt", "meanings": ["sonuç"], "examples": ["The result was better than expected."], "freq_rank": 400}
+{"headword": "conclusion", "pos": "noun", "ipa": "kənˈkluːʒən", "meanings": ["sonuç", "çıkarım"], "examples": ["The conclusion follows from the evidence."], "freq_rank": 1050}
+{"headword": "strategy", "pos": "noun", "ipa": "ˈstrætədʒi", "meanings": ["strateji", "izlem"], "examples": ["We need a long-term strategy."], "freq_rank": 1150}
+{"headword": "survey", "pos": "noun", "ipa": "ˈsɜːrveɪ", "meanings": ["anket", "araştırma"], "examples": ["The survey included two hundred participants."], "freq_rank": 1450}
+{"headword": "validity", "pos": "noun", "ipa": "vəˈlɪdəti", "meanings": ["geçerlilik"], "examples": ["The study raises questions about validity."], "freq_rank": 2800}
+{"headword": "environment", "pos": "noun", "ipa": "ɪnˈvaɪrənmənt", "meanings": ["çevre", "ortam"], "examples": ["Children learn from their environment."], "freq_rank": 720}
+{"headword": "culture", "pos": "noun", "ipa": "ˈkʌltʃər", "meanings": ["kültür"], "examples": ["Food is an important part of culture."], "freq_rank": 740}
+{"headword": "feature", "pos": "noun", "ipa": "ˈfiːtʃər", "meanings": ["özellik", "nitelik"], "examples": ["The app has a useful search feature."], "freq_rank": 760}
+{"headword": "element", "pos": "noun", "ipa": "ˈelɪmənt", "meanings": ["öğe", "unsur"], "examples": ["Trust is a key element of teamwork."], "freq_rank": 840}
+{"headword": "category", "pos": "noun", "ipa": "ˈkætəɡɔːri", "meanings": ["kategori", "ulam"], "examples": ["Each word belongs to a category."], "freq_rank": 1350}
+{"headword": "procedure", "pos": "noun", "ipa": "prəˈsiːdʒər", "meanings": ["yordam", "işlem"], "examples": ["Follow the procedure step by step."], "freq_rank": 1500}
+{"headword": "range", "pos": "noun", "ipa": "reɪndʒ", "meanings": ["aralık", "yelpaze"], "examples": ["The store offers a wide range of products."], "freq_rank": 580}
+{"headword": "analyze", "pos": "verb", "ipa": "ˈænəlaɪz", "meanings": ["incelemek", "çözümlemek"], "examples": ["We analyze the data before drawing conclusions."], "freq_rank": 1200}
+{"headword": "study", "pos": "verb", "ipa": "ˈstʌdi", "meanings": ["çalışmak", "incelemek"], "examples": ["She studies the effects of sleep on memory."], "freq_rank": 450}
+{"headword": "evaluate", "pos": "verb", "ipa": "ɪˈvæljueɪt", "meanings": ["değerlendirmek"], "examples": ["The committee will evaluate each proposal."], "freq_rank": 1300}
+{"headword": "assume", "pos": "verb", "ipa": "əˈsuːm", "meanings": ["varsaymak", "sanmak"], "examples": ["We assume that the input is valid."], "freq_rank": 950}
+{"headword": "derive", "pos": "verb", "ipa": "dɪˈraɪv", "meanings": ["türetmek", "elde etmek"], "examples": ["The formula is derived from a simple rule."], "freq_rank": 1700}
+{"headword": "distribute", "pos": "verb", "ipa": "dɪˈstrɪbjuːt", "meanings": ["dağıtmak", "paylaştırmak"], "examples": ["The teacher distributed the worksheets."], "freq_rank": 1550}
+{"headword": "establish", "pos": "verb", "ipa": "ɪˈstæblɪʃ", "meanings": ["kurmak", "saptamak"], "examples": ["The study establishes a clear link."], "freq_rank": 1100}
+{"headword": "identify", "pos": "verb", "ipa": "aɪˈdentɪfaɪ", "meanings": ["tanımlamak", "belirlemek"], "examples": ["Can you identify the main problem?"], "freq_rank": 700}
+{"headword": "indicate", "pos": "verb", "ipa": "ˈɪndɪkeɪt", "meanings": ["göstermek", "belirtmek"], "examples": ["The results indicate a strong trend."], "freq_rank": 780}
+{"headword": "interpret", "pos": "verb", "ipa": "ɪnˈtɜːrprət", "meanings": ["yorumlamak"], "examples": ["Different readers interpret the poem differently."], "freq_rank": 1600}
+{"headword": "involve", "pos": "verb", "ipa": "ɪnˈvɑːlv", "meanings": ["içermek", "katmak"], "examples": ["The project involves a lot of teamwork."], "freq_rank": 650}
+{"headword": "occur", "pos": "verb", "ipa": "əˈkɜːr", "meanings": ["meydana gelmek", "oluşmak"], "examples": ["Errors occur when the data are incomplete."], "freq_rank": 900}
+{"headword": "require", "pos": "verb", "ipa": "rɪˈkwaɪər", "meanings": ["gerektirmek"], "examples": ["This task requires careful attention."], "freq_rank": 550}
+{"headword": "respond", "pos": "verb", "ipa": "rɪˈspɑːnd", "meanings": ["yanıtlamak", "karşılık vermek"], "examples": ["Please respond to the email by Friday."], "freq_rank": 800}
+{"headword": "vary", "pos": "verb", "ipa": "ˈveri", "meanings": ["değişmek", "farklılaşmak"], "examples": ["Prices vary from store to store."], "freq_rank": 1400}
+{"headword": "observe", "pos": "verb", "ipa": "əbˈzɜːrv", "meanings": ["gözlemlemek"], "examples": ["The researchers observed the same pattern."], "freq_rank": 1000}
+{"headword": "measure", "pos": "verb", "ipa": "ˈmeʒər", "meanings": ["ölçmek"], "examples": ["We measure progress in small steps."], "freq_rank": 850}
+{"headword": "compare", "pos": "verb", "ipa": "kəmˈper", "meanings": ["karşılaştırmak"], "examples": ["Compare the two versions before choosing."], "freq_rank": 600}
+{"headword": "define", "pos": "verb", "ipa": "dɪˈfaɪn", "meanings": ["tanımlamak"], "examples": ["The author defines the term at the start."], "freq_rank": 620}
+{"headword": "describe", "pos": "verb", "ipa": "dɪˈskraɪb", "meanings": ["betimlemek", "tanımlamak"], "examples": ["Describe what you see in the image."], "freq_rank": 480}
+{"headword": "determine", "pos": "verb", "ipa": "dɪˈtɜːrmɪn", "meanings": ["belirlemek", "saptamak"], "examples": ["The test will determine the cause."], "freq_rank": 590}
+{"headword": "develop", "pos": "verb", "ipa": "dɪˈveləp", "meanings": ["geliştirmek", "gelişmek"], "examples": ["They developed a new method."], "freq_rank": 420}
+{"headword": "affect", "pos": "verb", "ipa": "əˈfekt", "meanings": ["etkilemek"], "examples": ["Lack of sleep can affect memory."], "freq_rank": 680}
+{"headword": "apply", "pos": "verb", "ipa": "əˈplaɪ", "meanings": ["uygulamak", "başvurmak"], "examples": ["Apply the rule to each case."], "freq_rank": 500}
+{"headword": "argue", "pos": "verb", "ipa": "ˈɑːrɡjuː", "meanings": ["savunmak", "tartışmak"], "examples": ["She argues that the policy is unfair."], "freq_rank": 750}
+{"headword": "assess", "pos": "verb", "ipa": "əˈses", "meanings": ["değerlendirmek", "ölçmek"], "examples": ["Teachers assess students in several ways."], "freq_rank": 1450}
+{"headword": "contribute", "pos": "verb", "ipa": "kənˈtrɪbjuːt", "meanings": ["katkıda bulunmak"], "examples": ["Many factors contribute to the result."], "freq_rank": 1050}
+{"headword": "create", "pos": "verb", "ipa": "kriˈeɪt", "meanings": ["oluşturmak", "yaratmak"], "examples": ["The tool creates a backup automatically."], "freq_rank": 350}
+{"headword": "demonstrate", "pos": "verb", "ipa": "ˈdemənstreɪt", "meanings": ["göstermek", "kanıtlamak"], "examples": ["The experiment demonstrates the effect."], "freq_rank": 1250}
+{"headword": "distinguish", "pos": "verb", "ipa": "dɪˈstɪŋɡwɪʃ", "meanings": ["ayırt etmek"], "examples": ["It is hard to distinguish the twins."], "freq_rank": 1800}
+{"headword": "emphasize", "pos": "verb", "ipa": "ˈemfəsaɪz", "meanings": ["vurgulamak"], "examples": ["The report emphasizes the need for change."], "freq_rank": 1200}
+{"headword": "estimate", "pos": "verb", "ipa": "ˈestɪmeɪt", "meanings": ["tahmin etmek"], "examples": ["We estimate that the work will take a week."], "freq_rank": 950}
+{"headword": "examine", "pos": "verb", "ipa": "ɪɡˈzæmɪn", "meanings": ["incelemek", "muayene etmek"], "examples": ["The doctor examined the patient carefully."], "freq_rank": 900}
+{"headword": "exist", "pos": "verb", "ipa": "ɪɡˈzɪst", "meanings": ["var olmak"], "examples": ["Several explanations exist for this behavior."], "freq_rank": 700}
+{"headword": "explain", "pos": "verb", "ipa": "ɪkˈspleɪn", "meanings": ["açıklamak"], "examples": ["Can you explain how it works?"], "freq_rank": 380}
+{"headword": "explore", "pos": "verb", "ipa": "ɪkˈsplɔːr", "meanings": ["keşfetmek", "araştırmak"], "examples": ["The book explores the idea of identity."], "freq_rank": 1100}
+{"headword": "generate", "pos": "verb", "ipa": "ˈdʒenəreɪt", "meanings": ["üretmek", "oluşturmak"], "examples": ["The program generates a report each night."], "freq_rank": 1000}
+{"headword": "increase", "pos": "verb", "ipa": "ɪnˈkriːs", "meanings": ["artmak", "artırmak"], "examples": ["Sales increased by ten percent."], "freq_rank": 300}
+{"headword": "maintain", "pos": "verb", "ipa": "meɪnˈteɪn", "meanings": ["sürdürmek", "korumak"], "examples": ["It is important to maintain a steady pace."], "freq_rank": 850}
+{"headword": "obtain", "pos": "verb", "ipa": "əbˈteɪn", "meanings": ["elde etmek", "sağlamak"], "examples": ["You can obtain the form online."], "freq_rank": 1150}
+{"headword": "predict", "pos": "verb", "ipa": "prɪˈdɪkt", "meanings": ["öngörmek", "tahmin etmek"], "examples": ["The model predicts future demand."], "freq_rank": 1300}
+{"headword": "provide", "pos": "verb", "ipa": "prəˈvaɪd", "meanings": ["sağlamak", "sunmak"], "examples": ["The guide provides useful examples."], "freq_rank": 320}
+{"headword": "reduce", "pos": "verb", "ipa": "rɪˈduːs", "meanings": ["azaltmak", "indirmek"], "examples": ["We need to reduce waste."], "freq_rank": 400}
+{"headword": "relate", "pos": "verb", "ipa": "rɪˈleɪt", "meanings": ["ilişkilendirmek", "ilgili olmak"], "examples": ["The two ideas relate closely."], "freq_rank": 900}
+{"headword": "represent", "pos": "verb", "ipa": "ˌreprɪˈzent", "meanings": ["temsil etmek", "göstermek"], "examples": ["The chart represents monthly sales."], "freq_rank": 600}
+{"headword": "significant", "pos": "adjective", "ipa": "sɪɡˈnɪfɪkənt", "meanings": ["anlamlı", "önemli"], "examples": ["The difference was statistically significant."], "freq_rank": 700}
+{"headword": "similar", "pos": "adjective", "ipa": "ˈsɪmələr", "meanings": ["benzer"], "examples": ["The two paintings are very similar."], "freq_rank": 450}
+{"headword": "specific", "pos": "adjective", "ipa": "spəˈsɪfɪk", "meanings": ["belirli", "özgül"], "examples": ["Give a specific example."], "freq_rank": 500}
+{"headword": "abstract", "pos": "adjective", "ipa": "ˈæbstrækt", "meanings": ["soyut", "kuramsal"], "examples": ["Freedom is an abstract concept."], "freq_rank": 1500}
+{"headword": "complex", "pos": "adjective", "ipa": "kəmˈpleks", "meanings": ["karmaşık"], "examples": ["The problem is more complex than it looks."], "freq_rank": 550}
+{"headword": "critical", "pos": "adjective", "ipa": "ˈkrɪtɪkəl", "meanings": ["kritik", "eleştirel"], "examples": ["Timing is critical in this experiment."], "freq_rank": 600}
+{"headword": "major", "pos": "adjective", "ipa": "ˈmeɪdʒər", "meanings": ["başlıca", "önemli"], "examples": ["Traffic is a major problem in the city."], "freq_rank": 350}
+{"headword": "primary", "pos": "adjective", "ipa": "ˈpraɪmeri", "meanings": ["birincil", "temel"], "examples": ["Our primary aim is to improve access."], "freq_rank": 650}
+{"headword": "relevant", "pos": "adjective", "ipa": "ˈreləvənt", "meanings": ["ilgili", "alakalı"], "examples": ["Please include only relevant details."], "freq_rank": 900}
+{"headword": "previous", "pos": "adjective", "ipa": "ˈpriːviəs", "meanings": ["önceki", "evvelki"], "examples": ["The previous chapter introduced the topic."], "freq_rank": 400}
+{"headword": "individual", "pos": "adjective", "ipa": "ˌɪndɪˈvɪdʒuəl", "meanings": ["bireysel", "tek tek"], "examples": ["Each student receives individual feedback."], "freq_rank": 600}
+{"headword": "valid", "pos": "adjective", "ipa": "ˈvælɪd", "meanings": ["geçerli", "doğru"], "examples": ["The argument is valid but incomplete."], "freq_rank": 1000}
+{"headword": "available", "pos": "adjective", "ipa": "əˈveɪləbəl", "meanings": ["mevcut", "kullanılabilir"], "examples": ["The report is available online."], "freq_rank": 300}
+{"headword": "efficient", "pos": "adjective", "ipa": "ɪˈfɪʃənt", "meanings": ["verimli", "etkili"], "examples": ["The new method is more efficient."], "freq_rank": 900}
+{"headword": "essential", "pos": "adjective", "ipa": "ɪˈsenʃəl", "meanings": ["temel", "gerekli"], "examples": ["Sleep is essential for health."], "freq_rank": 500}
+{"headword": "therefore", "pos": "adverb", "ipa": "ˈðerfɔːr", "meanings": ["bu nedenle", "dolayısıyla"], "examples": ["The data were incomplete; therefore, the result is uncertain."], "freq_rank": 600}
+{"headword": "however", "pos": "adverb", "ipa": "haʊˈevər", "meanings": ["ancak", "bununla birlikte"], "examples": ["The task was difficult; however, we finished it."], "freq_rank": 250}
+{"headword": "moreover", "pos": "adverb", "ipa": "mɔːrˈoʊvər", "meanings": ["ayrıca", "üstelik"], "examples": ["The plan is expensive; moreover, it is risky."], "freq_rank": 1300}
+{"headword": "nevertheless", "pos": "adverb", "ipa": "ˌnevərðəˈles", "meanings": ["yine de", "buna rağmen"], "examples": ["It was raining; nevertheless, they went out."], "freq_rank": 1500}
+{"headword": "whereas", "pos": "conjunction", "ipa": "werˈæz", "meanings": ["oysa", "halbuki"], "examples": ["Some people like tea, whereas others prefer coffee."], "freq_rank": 700}
+{"headword": "carry out", "pos": "phrase", "ipa": "ˈkæri aʊt", "meanings": ["yürütmek", "gerçekleştirmek"], "examples": ["We will carry out the experiment tomorrow."], "freq_rank": 900}
+{"headword": "give up", "pos": "phrase", "ipa": "ɡɪv ʌp", "meanings": ["vazgeçmek", "bırakmak"], "examples": ["Do not give up after one failure."], "freq_rank": 800}
+{"headword": "in spite of", "pos": "preposition", "ipa": "ɪn spaɪt əv", "meanings": ["-e rağmen", "-e karşın"], "examples": ["In spite of the rain, the match continued."], "freq_rank": 1200}
+{"headword": "as a result", "pos": "adverb", "ipa": "æz ə rɪˈzʌlt", "meanings": ["sonuç olarak", "bu nedenle"], "examples": ["He missed the train; as a result, he was late."], "freq_rank": 700}
+{"headword": "figure out", "pos": "phrase", "ipa": "ˈfɪɡjər aʊt", "meanings": ["çözmek", "anlamak"], "examples": ["I finally figured out the answer."], "freq_rank": 600}
+{"headword": "point out", "pos": "phrase", "ipa": "pɔɪnt aʊt", "meanings": ["belirtmek", "işaret etmek"], "examples": ["She pointed out a small mistake."], "freq_rank": 700}
+{"headword": "set up", "pos": "phrase", "ipa": "set ʌp", "meanings": ["kurmak", "hazırlamak"], "examples": ["They set up the equipment before the talk."], "freq_rank": 800}
+{"headword": "break down", "pos": "phrase", "ipa": "breɪk daʊn", "meanings": ["parçalamak", "bozulmak", "analiz etmek"], "examples": ["Let us break down the problem into steps."], "freq_rank": 900}
+{"headword": "look into", "pos": "phrase", "ipa": "lʊk ˈɪntuː", "meanings": ["araştırmak", "incelemek"], "examples": ["The team will look into the complaint."], "freq_rank": 1000}
+{"headword": "come up with", "pos": "phrase", "ipa": "kʌm ʌp wɪð", "meanings": ["bulmak", "ortaya koymak"], "examples": ["She came up with a clever solution."], "freq_rank": 850}
+{"headword": "take into account", "pos": "phrase", "ipa": "teɪk ˈɪntuː əˈkaʊnt", "meanings": ["hesaba katmak", "göz önünde bulundurmak"], "examples": ["Take the cost into account before deciding."], "freq_rank": 1100}
+{"headword": "bring about", "pos": "phrase", "ipa": "brɪŋ əˈbaʊt", "meanings": ["yol açmak", "meydana getirmek"], "examples": ["The new policy brought about real change."], "freq_rank": 1400}
+{"headword": "rely on", "pos": "phrase", "ipa": "rɪˈlaɪ ɑːn", "meanings": ["güvenmek", "dayanmak"], "examples": ["You can rely on her judgment."], "freq_rank": 750}
+{"headword": "refer to", "pos": "phrase", "ipa": "rɪˈfɜːr tuː", "meanings": ["atıfta bulunmak", "kastetmek"], "examples": ["The term refers to a specific process."], "freq_rank": 650}
+{"headword": "deal with", "pos": "phrase", "ipa": "diːl wɪð", "meanings": ["başa çıkmak", "ilgilenmek"], "examples": ["We must deal with this issue first."], "freq_rank": 550}
+{"headword": "account for", "pos": "phrase", "ipa": "əˈkaʊnt fɔːr", "meanings": ["açıklamak", "oluşturmak"], "examples": ["These factors account for most of the difference."], "freq_rank": 1200}
+{"headword": "lead to", "pos": "phrase", "ipa": "liːd tuː", "meanings": ["yol açmak", "-e götürmek"], "examples": ["Poor planning can lead to failure."], "freq_rank": 450}
+{"headword": "result in", "pos": "phrase", "ipa": "rɪˈzʌlt ɪn", "meanings": ["sonuçlanmak", "yol açmak"], "examples": ["The delay resulted in higher costs."], "freq_rank": 800}
+{"headword": "depend on", "pos": "phrase", "ipa": "dɪˈpend ɑːn", "meanings": ["bağlı olmak", "güvenmek"], "examples": ["The answer depends on the context."], "freq_rank": 500}
+{"headword": "on the other hand", "pos": "adverb", "ipa": "ɑːn ði ˈʌðər hænd", "meanings": ["öte yandan", "diğer taraftan"], "examples": ["The work is hard; on the other hand, it is rewarding."], "freq_rank": 600}
+{"headword": "in addition", "pos": "adverb", "ipa": "ɪn əˈdɪʃən", "meanings": ["ayrıca", "ek olarak"], "examples": ["In addition, the service is free."], "freq_rank": 700}
+{"headword": "for example", "pos": "adverb", "ipa": "fɔːr ɪɡˈzæmpəl", "meanings": ["örneğin"], "examples": ["Some fruits, for example oranges, are rich in vitamin C."], "freq_rank": 400}
+{"headword": "at least", "pos": "adverb", "ipa": "æt liːst", "meanings": ["en azından", "hiç değilse"], "examples": ["It will take at least two hours."], "freq_rank": 300}
+{"headword": "by means of", "pos": "preposition", "ipa": "baɪ miːnz əv", "meanings": ["aracılığıyla", "vasıtasıyla"], "examples": ["The data were collected by means of a survey."], "freq_rank": 1600}
+{"headword": "in terms of", "pos": "preposition", "ipa": "ɪn tɜːrmz əv", "meanings": ["açısından", "bakımından"], "examples": ["In terms of cost, this option is better."], "freq_rank": 900}

@@ -1,0 +1,66 @@
+# Architecture
+
+Highlight turns an Apple Pencil highlighter stroke into structured vocabulary data. The system is split into four parts so the iPad app stays thin while expensive work (dictionary lookup, PDF conversion) can run offline or on a small local service.
+
+## 1. HighlightCore (Swift Package)
+
+Location: `Packages/HighlightCore`
+
+A platform-neutral Swift package targeting iOS 17 and macOS 14, so all logic can be tested on a Mac without a simulator.
+
+### Dictionary
+
+- `DictionaryEntry` / `PartOfSpeechMeaning` are the value types for one headword and its senses.
+- `SQLiteDictionaryStore` opens the bundled SQLite file **read-only** and serializes access with a lock (`SQLITE_OPEN_FULLMUTEX` as a second guard). The schema is:
+
+  ```sql
+  entries(id INTEGER PRIMARY KEY,
+          headword TEXT NOT NULL,
+          normalized TEXT NOT NULL,
+          pos TEXT NOT NULL,
+          ipa TEXT,
+          meanings_json TEXT NOT NULL,
+          examples_json TEXT,
+          freq_rank INTEGER DEFAULT 999999)
+  ```
+
+  with an index on `normalized`. `createDatabase(at:entries:)` builds the same schema for tests and dictionary tooling.
+- `Lemmatizer` normalizes text (punctuation trimming, hyphenated line-break repair, lowercasing) and produces ordered, unique lookup keys from Apple's `NLTagger` (`.lemma`, English) plus a small English fallback stemmer.
+- `DictionaryService` accepts any `DictionaryStoring` and resolves single words or phrases: full phrase first (`carry out`), then the lemmatized phrase, then individual words. Results report `matchedTerm`, `lemmaUsed`, `isPhrase` and the entries found.
+
+### Highlighting
+
+- `HighlightModels` defines `HighlightColor`, `StrokePoint`, `HighlightStroke` and `FreehandHighlight` (document, page, stroke, bounding box, extracted text, lookup term, Turkish summary, color, timestamp).
+- `StrokeWordExtractor` is pure geometry: it resamples a stroke into evenly spaced centerline points and turns overlapping word boxes into a de-duplicated phrase in reading order.
+- `HighlightRepository` persists highlights and vocabulary entries as JSON per `documentID` under a configurable base directory (an App Group container on device), and exports the vocabulary as CSV.
+
+### Converter client
+
+`PPTXConverterClient` uploads a `.pptx` as `multipart/form-data` to `POST /convert` and receives PDF bytes. Converted PDFs are cached on disk by a SHA-256 key derived from the file contents and filename, so the same deck opens offline afterwards.
+
+## 2. Offline SQLite EN–TR Dictionary
+
+A read-only SQLite database shipped with the app. Entries are normalized English headwords with Turkish meanings stored as JSON, optional IPA, examples and a frequency rank used to order ambiguous matches. Lookup never requires a network connection.
+
+## 3. PPTX → PDF LibreOffice Converter Service
+
+A small Python service that accepts a presentation upload and runs LibreOffice headless to produce a PDF. It is intentionally stateless: the iPad app owns caching and offline reuse of converted decks. The client contract is `POST /convert` with multipart field `file`.
+
+## 4. iPadOS SwiftUI App
+
+The app provides the Pencil-driven highlighter, the document/web reader (Web-to-PDF), the dictionary popover, and vocabulary review UI. It depends on HighlightCore for all shared behavior so the app layer stays focused on presentation and input.
+
+## Data flow
+
+1. Apple Pencil stroke points are captured on a page.
+2. `StrokeWordExtractor` samples the stroke and maps it to word boxes from the text layer.
+3. `DictionaryService` resolves the phrase against the offline dictionary.
+4. `HighlightRepository` stores the highlight plus a vocabulary entry for the document.
+5. Vocabulary review and CSV export read the same repository.
+
+## Design decisions
+
+- **Offline-first:** dictionary lookup is local; the converter is the only networked component and its output is cached.
+- **Read-only dictionary:** the shipped database is immutable, which keeps concurrent lookups simple and safe.
+- **Value-type models:** everything crossing package boundaries is `Codable`/`Equatable` so it can be persisted or tested cheaply.
+- **App Group ready:** repository and cache directories are injected, not hard-coded.

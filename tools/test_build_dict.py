@@ -136,6 +136,19 @@ class BuildDictTests(unittest.TestCase):
         self.assertEqual(json.loads(row[4]), ["koşmak", "çalıştırmak"])
         self.assertEqual(row[5], build_dict.DEFAULT_FREQ_RANK)
 
+    def test_kaikki_top_level_translations_do_not_use_english_sense_as_meaning(self):
+        record = {
+            "word": "question",
+            "pos": "noun",
+            "translations": [
+                {"code": "tr", "word": "soru"},
+                {"code": "tr", "sense": "an inquiry"},
+                {"code": "de", "word": "Frage"},
+            ],
+            "senses": [{"translations": [{"lang_code": "tr", "word": "sual"}]}],
+        }
+        self.assertEqual(build_dict.kaikki_entry(record)["meanings"], ["soru", "sual"])
+
     def test_kaikki_gzip_is_streamed(self):
         kaikki = self.write_gzip_jsonl(
             "kaikki.jsonl.gz",

@@ -149,14 +149,15 @@ def _first_ipa(record):
 
 def _turkish_meanings(record):
     meanings = []
-    for sense in record.get("senses") or []:
-        if not isinstance(sense, dict):
+    sources = [record, *(record.get("senses") or [])]
+    for source in sources:
+        if not isinstance(source, dict):
             continue
-        for translation in sense.get("translations") or []:
+        for translation in source.get("translations") or []:
             if not isinstance(translation, dict):
                 continue
             if translation.get("lang_code") == "tr" or translation.get("code") == "tr":
-                meanings.append(translation.get("word") or translation.get("sense"))
+                meanings.append(translation.get("word"))
     return unique_strings(meanings)
 
 

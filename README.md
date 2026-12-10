@@ -71,6 +71,8 @@ python3 tools/build_dict.py \
   --output Resources/en_tr.sqlite
 ```
 
+The expanded dictionary uses English Wiktionary data extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/dictionary/English/). Wiktionary text is available under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
+
 Run the builder tests:
 
 ```sh

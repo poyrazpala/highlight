@@ -184,8 +184,8 @@ def kaikki_entry(record):
     }
 
 
-def load_entries(seed_paths=(), kaikki_paths=()):
-    """Load entries from seed files first, then from kaikki files."""
+def load_entries(seed_paths=(), kaikki_paths=(), turkish_wiktionary_paths=()):
+    """Load seed entries and translations, then fill gaps with Turkish glosses."""
     entries = []
     for path in seed_paths or []:
         for record in iter_jsonl(path):
@@ -197,16 +197,40 @@ def load_entries(seed_paths=(), kaikki_paths=()):
             entry = kaikki_entry(record)
             if entry is not None:
                 entries.append(entry)
+    primary_headwords = {entry["normalized"] for entry in entries}
+    for path in turkish_wiktionary_paths:
+        for record in iter_jsonl(path):
+            if record.get("lang_code") != "en" or record.get("pos") in {
+                "name", "abbrev", "symbol", "character", "punctuation",
+            }:
+                continue
+            if normalize_headword(clean_headword(record.get("word"))) in primary_headwords:
+                continue
+            meanings = [
+                gloss
+                for sense in record.get("senses", [])
+                if not {"form-of", "alt-of", "abbreviation", "no-gloss"}.intersection(sense.get("tags", []))
+                for gloss in sense.get("glosses", [])
+                if gloss.casefold().strip() != record["word"].casefold().strip()
+            ]
+            entry = seed_entry({
+                "word": record.get("word"),
+                "pos": record.get("pos"),
+                "ipa": _first_ipa(record),
+                "meanings": meanings,
+            })
+            if entry is not None:
+                entries.append(entry)
     return entries
 
 
-def build_database(seed_paths=(), kaikki_paths=(), output_path=None):
+def build_database(seed_paths=(), kaikki_paths=(), output_path=None, *, turkish_wiktionary_paths=()):
     """Build the dictionary database atomically and return the entry count."""
     if output_path is None:
         raise ValueError("output_path is required")
 
     output_path = Path(output_path)
-    entries = load_entries(seed_paths, kaikki_paths)
+    entries = load_entries(seed_paths, kaikki_paths, turkish_wiktionary_paths)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     temp_path = output_path.with_name(output_path.name + ".tmp")
@@ -268,6 +292,13 @@ def parse_args(argv=None):
         help="kaikki.org English Wiktionary JSONL or JSONL.GZ file (repeatable).",
     )
     parser.add_argument(
+        "--turkish-wiktionary",
+        action="append",
+        default=[],
+        metavar="JSONL",
+        help="Turkish Wiktionary JSONL or JSONL.GZ file with Turkish definitions for English words.",
+    )
+    parser.add_argument(
         "--output",
         required=True,
         type=Path,
@@ -275,14 +306,17 @@ def parse_args(argv=None):
         help="Destination SQLite database path.",
     )
     args = parser.parse_args(argv)
-    if not args.seed and not args.kaikki:
-        parser.error("provide at least one --seed or --kaikki input")
+    if not (args.seed or args.kaikki or args.turkish_wiktionary):
+        parser.error("provide at least one dictionary input")
     return args
 
 
 def main(argv=None):
     args = parse_args(argv)
-    count = build_database(args.seed, args.kaikki, args.output)
+    count = build_database(
+        args.seed, args.kaikki, args.output,
+        turkish_wiktionary_paths=args.turkish_wiktionary,
+    )
     size = args.output.stat().st_size
     print(f"Wrote {count} entries to {args.output} ({size} bytes).")
     return 0

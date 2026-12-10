@@ -71,7 +71,9 @@ python3 tools/build_dict.py \
   --output Resources/en_tr.sqlite
 ```
 
-The expanded dictionary uses English Wiktionary data extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/dictionary/English/). Wiktionary text is available under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
+To reproduce the bundled dictionary, also download the [English entries from Turkish Wiktionary](https://kaikki.org/trwiktionary/%C4%B0ngilizce/index.html) and pass the JSONL file with `--turkish-wiktionary`. The builder uses their Turkish definitions for headwords missing from the first two sources.
+
+The expanded dictionary uses English and Turkish Wiktionary data extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/). Wiktionary text is available under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
 
 Run the builder tests:
 

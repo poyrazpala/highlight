@@ -171,6 +171,25 @@ class BuildDictTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row, ("Hypothesis", "hypothesis", '["hipotez"]'))
 
+    def test_turkish_wiktionary_fills_missing_headwords(self):
+        seed = self.write_jsonl("seed.jsonl", [{"word": "scene", "meanings": ["sahne"]}])
+        source = self.write_jsonl("turkish.jsonl", [
+            {"word": "scene", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["görünüm"]}]},
+            {"word": "interpretation", "lang_code": "en", "pos": "noun", "senses": [
+                {"glosses": ["yorum", "yorumlama"]},
+                {"glosses": ["başka yazım"], "tags": ["alt-of"]},
+            ]},
+            {"word": "London", "lang_code": "en", "pos": "name", "senses": [{"glosses": ["Londra"]}]},
+        ])
+        output = self.directory / "dictionary.sqlite"
+        build_dict.build_database([seed], [], output, turkish_wiktionary_paths=[source])
+        rows = self.connect(output).execute(
+            "SELECT normalized, meanings_json FROM entries ORDER BY id"
+        ).fetchall()
+        self.assertEqual([(word, json.loads(meanings)) for word, meanings in rows], [
+            ("scene", ["sahne"]), ("interpretation", ["yorum", "yorumlama"]),
+        ])
+
     def test_duplicate_meanings_are_removed_preserving_order(self):
         self.assertEqual(
             build_dict.unique_strings(["beta", "alpha", "beta", " gamma ", "", None, "alpha"]),

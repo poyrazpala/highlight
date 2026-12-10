@@ -9,8 +9,9 @@ struct VocabularySidebarView: View {
     var onSelectHighlight: (FreehandHighlight) -> Void = { _ in }
     var onJumpToPage: (Int) -> Void = { _ in }
     var onDeleteHighlight: (FreehandHighlight) -> Void = { _ in }
+    var onClose: (() -> Void)? = nil
 
-    @EnvironmentObject private var env: AppEnvironment
+    var highlightRepository: HighlightRepository? = nil
     @State private var searchText = ""
     @State private var csvText: String?
 
@@ -51,7 +52,9 @@ struct VocabularySidebarView: View {
     }
 
     private func refreshCSV() {
-        csvText = try? env.highlightRepository.exportCSV(forDocument: document.id)
+        if let highlightRepository {
+            csvText = try? highlightRepository.exportCSV(forDocument: document.id)
+        }
     }
 
     // MARK: - Header
@@ -77,6 +80,16 @@ struct VocabularySidebarView: View {
                         .background(.quaternary, in: Circle())
                 }
                 .accessibilityLabel("CSV olarak paylaş")
+            }
+
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Kapat")
             }
         }
         .padding(.horizontal, 12)

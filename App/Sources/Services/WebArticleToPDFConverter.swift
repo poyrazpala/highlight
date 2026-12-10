@@ -48,7 +48,7 @@ final class WebArticleToPDFConverter: NSObject {
 
     /// Loads `url`, strips navigation and ads, applies readable typography, and
     /// returns the rendered PDF.
-    func convert(url: URL) async throws -> WebArticlePDF {
+    func convert(url: URL, hostWindow: UIWindow? = nil) async throws -> WebArticlePDF {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             throw WebArticleConversionError.invalidURL
         }
@@ -60,7 +60,7 @@ final class WebArticleToPDFConverter: NSObject {
             webView.removeFromSuperview()
         }
 
-        try attach(webView)
+        try attach(webView, to: hostWindow)
         try await load(url, in: webView)
 
         let title = try await applyReaderMode(in: webView)
@@ -90,19 +90,24 @@ final class WebArticleToPDFConverter: NSObject {
         return webView
     }
 
-    private func attach(_ webView: WKWebView) throws {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let activeScene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        let window = activeScene?.windows.first(where: \.isKeyWindow) ?? activeScene?.windows.first
-        guard let window else {
+    private func attach(_ webView: WKWebView, to providedWindow: UIWindow?) throws {
+        var resolvedWindow = providedWindow
+        #if !APP_EXTENSION
+        if resolvedWindow == nil {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let activeScene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+            resolvedWindow = activeScene?.windows.first(where: \.isKeyWindow) ?? activeScene?.windows.first
+        }
+        #endif
+        guard let window = resolvedWindow else {
             throw WebArticleConversionError.noHostWindow
         }
 
         webView.frame = CGRect(
             x: 0,
             y: 0,
-            width: max(window.bounds.width, 320),
-            height: max(window.bounds.height, 320)
+            width: max(min(window.bounds.width, 820), 680),
+            height: max(window.bounds.height, 480)
         )
         webView.isUserInteractionEnabled = false
         window.insertSubview(webView, at: 0)
@@ -143,16 +148,12 @@ final class WebArticleToPDFConverter: NSObject {
     }
 
     private func waitForImages(in webView: WKWebView) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            webView.callAsyncJavaScript(
-                Self.waitForImagesScript,
-                arguments: [:],
-                in: nil,
-                contentWorld: .page
-            ) { _ in
-                continuation.resume()
-            }
-        }
+        _ = try? await webView.callAsyncJavaScript(
+            Self.waitForImagesScript,
+            arguments: [:],
+            in: nil,
+            contentWorld: .page
+        )
     }
 
     private func evaluateJavaScript(_ script: String, in webView: WKWebView) async throws -> Any? {

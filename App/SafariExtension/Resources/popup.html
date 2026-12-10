@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Highlight</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0;
+      padding: 14px;
+      width: 280px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    p { font-size: 12px; opacity: 0.7; margin: 0 0 12px; }
+    button.primary {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #FFD640;
+      color: #1c1c1e;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .lookup-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(120,120,128,0.25);
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(120,120,128,0.35);
+      font-size: 13px;
+    }
+    #result {
+      margin-top: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <h1>Highlight Toolbar</h1>
+  <p>Sayfa kenarındaki yüzen fosforlu kalemi açıp metnin üzerini boyayın.</p>
+  <button id="toggle-btn" class="primary">Yüzen Toolbar'ı Göster / Gizle</button>
+
+  <div class="lookup-box">
+    <input id="query-input" type="search" placeholder="Hızlı EN → TR kelime ara…" autocomplete="off" />
+    <div id="result"></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,10 +1,11 @@
 import HighlightCore
 import SwiftUI
 
-/// Compact EN → TR translation card shown next to a highlighted stroke.
+/// Compact EN → TR translation card shown next to a highlighted stroke or docked on iPhone.
 struct TranslationPopoverView: View {
     let highlight: FreehandHighlight
     let lookupResult: DictionaryLookupResult?
+    var expandsHorizontally = false
 
     var onSelectColor: (HighlightColor) -> Void
     var onDelete: () -> Void
@@ -43,8 +44,9 @@ struct TranslationPopoverView: View {
             footer
         }
         .padding(14)
-        .frame(width: 300, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(maxWidth: expandsHorizontally ? 460 : 300, alignment: .leading)
+        .frame(width: expandsHorizontally ? nil : 300, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(.primary.opacity(0.08), lineWidth: 1)

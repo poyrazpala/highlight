@@ -147,6 +147,8 @@ public struct FreehandHighlight: Codable, Equatable, Sendable, Identifiable {
     public var turkishSummary: String?
     public var color: HighlightColor
     public var createdAt: Date
+    public var sourceTitle: String?
+    public var sourceURL: String?
 
     public init(
         id: UUID = UUID(),
@@ -158,7 +160,9 @@ public struct FreehandHighlight: Codable, Equatable, Sendable, Identifiable {
         turkishSummary: String? = nil,
         color: HighlightColor,
         createdAt: Date = Date(),
-        boundingBox: HighlightRect? = nil
+        boundingBox: HighlightRect? = nil,
+        sourceTitle: String? = nil,
+        sourceURL: String? = nil
     ) {
         self.id = id
         self.documentID = documentID
@@ -170,5 +174,36 @@ public struct FreehandHighlight: Codable, Equatable, Sendable, Identifiable {
         self.turkishSummary = turkishSummary
         self.color = color
         self.createdAt = createdAt
+        self.sourceTitle = sourceTitle
+        self.sourceURL = sourceURL
+    }
+
+    /// Creates a stroke-free highlight captured from web text selection or Share/Action Extension.
+    public static func selection(
+        id: UUID = UUID(),
+        documentID: String,
+        pageIndex: Int = 0,
+        extractedText: String,
+        lookupTerm: String? = nil,
+        turkishSummary: String? = nil,
+        color: HighlightColor = .yellow,
+        createdAt: Date = Date(),
+        sourceTitle: String? = nil,
+        sourceURL: String? = nil
+    ) -> FreehandHighlight {
+        FreehandHighlight(
+            id: id,
+            documentID: documentID,
+            pageIndex: pageIndex,
+            stroke: HighlightStroke(points: [], lineWidth: 0),
+            extractedText: extractedText,
+            lookupTerm: lookupTerm,
+            turkishSummary: turkishSummary,
+            color: color,
+            createdAt: createdAt,
+            boundingBox: HighlightRect(x: 0, y: 0, width: 0, height: 0),
+            sourceTitle: sourceTitle,
+            sourceURL: sourceURL
+        )
     }
 }

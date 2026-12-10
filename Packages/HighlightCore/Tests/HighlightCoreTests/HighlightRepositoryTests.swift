@@ -113,4 +113,40 @@ struct HighlightRepositoryTests {
             #expect(emptyCSV == "page,extracted_text,lookup_term,turkish_summary,color,created_at")
         }
     }
+
+    @Test func listAllMergesAcrossWebAndPDFSourcesNewestFirst() throws {
+        try withRepository { repository, _ in
+            let webDocID = HighlightRepository.canonicalWebDocumentID(for: "https://example.com/post#section-2")
+            #expect(webDocID == "web:https://example.com/post")
+
+            let older = FreehandHighlight.selection(
+                documentID: webDocID,
+                extractedText: "ubiquitous",
+                lookupTerm: "ubiquitous",
+                turkishSummary: "her yerde bulunan",
+                color: .green,
+                createdAt: Date(timeIntervalSince1970: 500),
+                sourceTitle: "Example Post",
+                sourceURL: "https://example.com/post"
+            )
+            let newer = makeHighlight(
+                documentID: HighlightRepository.pdfFingerprintDocumentID(data: Data("sample-pdf".utf8)),
+                text: "resilient",
+                color: .pink,
+                createdAt: Date(timeIntervalSince1970: 900)
+            )
+
+            repository.add(older)
+            repository.add(newer)
+
+            let all = repository.listAll()
+            #expect(all.map(\.id) == [newer.id, older.id])
+            #expect(all.last?.sourceTitle == "Example Post")
+            #expect(all.last?.sourceURL == "https://example.com/post")
+
+            let csv = try repository.exportAllCSV()
+            #expect(csv.hasPrefix("source_title,source_url,page,extracted_text,lookup_term,turkish_summary,color,created_at\n"))
+            #expect(csv.contains("Example Post,https://example.com/post,0,ubiquitous,ubiquitous,her yerde bulunan,green"))
+        }
+    }
 }

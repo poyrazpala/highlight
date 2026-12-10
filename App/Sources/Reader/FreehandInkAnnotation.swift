@@ -14,7 +14,7 @@ final class FreehandInkAnnotation: PDFAnnotation {
     init(highlight: FreehandHighlight) {
         self.highlightID = highlight.id
         self.highlight = highlight
-        super.init(bounds: highlight.boundingBox.cgRect, for: .ink, withProperties: nil)
+        super.init(bounds: highlight.boundingBox.cgRect, forType: .ink, withProperties: nil)
 
         shouldDisplay = true
         shouldPrint = false

@@ -8,6 +8,8 @@ struct LibraryView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var libraryStore: DocumentLibraryStore
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     @State private var layout: LibraryLayout = .grid
     @State private var isShowingFileImporter = false
     @State private var isShowingWebImport = false
@@ -116,10 +118,12 @@ struct LibraryView: View {
     }
 
     private var gridContent: some View {
-        ScrollView {
+        let minWidth: CGFloat = horizontalSizeClass == .compact ? 155 : 200
+        let spacing: CGFloat = horizontalSizeClass == .compact ? 12 : 20
+        return ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 200, maximum: 300), spacing: 20)],
-                spacing: 20
+                columns: [GridItem(.adaptive(minimum: minWidth, maximum: 300), spacing: spacing)],
+                spacing: spacing
             ) {
                 ForEach(libraryStore.documents) { document in
                     NavigationLink(value: document) {
@@ -135,7 +139,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(horizontalSizeClass == .compact ? 12 : 20)
         }
         .background(Color(uiColor: .systemGroupedBackground))
     }
@@ -438,7 +442,7 @@ private struct WebArticleImportSheet: View {
 
             do {
                 let pdf = try await WebArticleToPDFConverter().convert(url: url)
-                try libraryStore.addPDF(
+                try libraryStore.savePDF(
                     data: pdf.data,
                     title: pdf.title,
                     sourceKind: .webArticle,

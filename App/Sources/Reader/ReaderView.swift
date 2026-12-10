@@ -1,67 +1,107 @@
 import HighlightCore
 import PDFKit
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
-/// The iPad reader: PDF canvas, Pencil highlighter, dictionary popover and vocabulary sidebar.
-struct ReaderView: View {
-    let document: LibraryDocument
+/// Reusable PDF painting workspace shared by both the main app and the Share-Sheet Action Extension.
+/// Features an edge-docked floating highlighter toolbar, freehand painting + 2-finger zoom/scroll,
+/// offline EN → TR translation card, and document vocabulary drawer.
+struct PDFOverlayReaderView: View {
+    let pdfDocument: PDFDocument
+    let documentID: String
+    let documentTitle: String
+    let sourceURLString: String?
+    let dictionaryService: DictionaryService
+    let highlightRepository: HighlightRepository
+    var onHighlightsMutated: () -> Void = {}
+    var onCloseOverlay: (() -> Void)? = nil
 
-    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    @State private var pdfDocument: PDFDocument?
     @State private var highlights: [FreehandHighlight] = []
     @State private var activeColor: HighlightColor = .yellow
-    @State private var allowFingerDrawing = false
+    @State private var allowFingerDrawing: Bool = {
+        #if canImport(UIKit)
+        return UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        return true
+        #endif
+    }()
     @State private var isShowingVocabulary = false
     @State private var currentPageIndex = 0
     @State private var selectedHighlight: FreehandHighlight?
     @State private var selectedLookup: DictionaryLookupResult?
     @State private var popoverAnchor: CGRect?
-    @State private var loadError: String?
 
-    var body: some View {
-        content
-            .navigationTitle(document.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbarContent }
-            .inspector(isPresented: $isShowingVocabulary) {
-                VocabularySidebarView(
-                    document: document,
-                    highlights: highlights,
-                    onSelectHighlight: selectHighlightFromSidebar,
-                    onJumpToPage: jumpToPage,
-                    onDeleteHighlight: deleteHighlight
-                )
-                .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
-            }
-            .onAppear {
-                loadDocumentIfNeeded()
-            }
+    private var isCompact: Bool {
+        horizontalSizeClass == .compact
     }
 
-    // MARK: - Content
+    private var sidebarDocumentStub: LibraryDocument {
+        LibraryDocument(
+            id: documentID,
+            title: documentTitle,
+            sourceKind: .pdf,
+            sourceURLString: sourceURLString,
+            pdfFilename: ""
+        )
+    }
 
-    @ViewBuilder
-    private var content: some View {
-        if let pdfDocument = pdfDocument {
-            ZStack(alignment: .topLeading) {
-                PDFHighlightCanvasView(
-                    document: pdfDocument,
-                    highlights: highlights,
-                    activeColor: activeColor,
-                    allowFingerDrawing: allowFingerDrawing,
-                    currentPageIndex: $currentPageIndex,
-                    onCompleteStroke: handleCompleteStroke,
-                    onSelectExistingHighlight: handleSelectExistingHighlight,
-                    onStrokeBegan: dismissPopover,
-                    onScrollOrZoom: dismissPopover
-                )
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            PDFHighlightCanvasView(
+                document: pdfDocument,
+                highlights: highlights,
+                activeColor: activeColor,
+                allowFingerDrawing: allowFingerDrawing,
+                currentPageIndex: $currentPageIndex,
+                onCompleteStroke: handleCompleteStroke,
+                onSelectExistingHighlight: handleSelectExistingHighlight,
+                onStrokeBegan: dismissPopover,
+                onScrollOrZoom: dismissPopover
+            )
+            .ignoresSafeArea(edges: onCloseOverlay != nil ? .bottom : [])
 
-                if let selectedHighlight = selectedHighlight {
+            // Edge-docked floating side highlighter toolbar
+            FloatingHighlighterToolbar(
+                activeColor: $activeColor,
+                isPaintingEnabled: $allowFingerDrawing,
+                vocabularyCount: highlights.count,
+                currentPage: currentPageIndex,
+                pageCount: pdfDocument.pageCount,
+                onToggleVocabulary: { isShowingVocabulary.toggle() },
+                onCloseOverlay: onCloseOverlay
+            )
+
+            // Translation card: bottom-docked on iPhone, anchored next to word on iPad
+            if let selectedHighlight {
+                if isCompact {
+                    VStack {
+                        Spacer(minLength: 0)
+                        TranslationPopoverView(
+                            highlight: selectedHighlight,
+                            lookupResult: selectedLookup,
+                            expandsHorizontally: true,
+                            onSelectColor: { color in
+                                updateColor(color, for: selectedHighlight)
+                            },
+                            onDelete: {
+                                deleteHighlight(selectedHighlight)
+                            },
+                            onClose: dismissPopover
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                } else {
                     GeometryReader { proxy in
                         TranslationPopoverView(
                             highlight: selectedHighlight,
                             lookupResult: selectedLookup,
+                            expandsHorizontally: false,
                             onSelectColor: { color in
                                 updateColor(color, for: selectedHighlight)
                             },
@@ -74,78 +114,49 @@ struct ReaderView: View {
                     }
                 }
             }
-        } else if let loadError = loadError {
-            ContentUnavailableView(
-                "PDF Açılamadı",
-                systemImage: "doc.questionmark",
-                description: Text(loadError)
+        }
+        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: selectedHighlight?.id)
+        .sheet(isPresented: Binding(
+            get: { isCompact && isShowingVocabulary },
+            set: { if !$0 { isShowingVocabulary = false } }
+        )) {
+            VocabularySidebarView(
+                document: sidebarDocumentStub,
+                highlights: highlights,
+                onSelectHighlight: { item in
+                    isShowingVocabulary = false
+                    selectHighlightFromSidebar(item)
+                },
+                onJumpToPage: { page in
+                    isShowingVocabulary = false
+                    jumpToPage(page)
+                },
+                onDeleteHighlight: deleteHighlight,
+                onClose: { isShowingVocabulary = false },
+                highlightRepository: highlightRepository
             )
-        } else {
-            ProgressView("PDF yükleniyor…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .presentationDetents([.medium, .large])
+        }
+        .inspector(isPresented: Binding(
+            get: { !isCompact && isShowingVocabulary },
+            set: { if !$0 { isShowingVocabulary = false } }
+        )) {
+            VocabularySidebarView(
+                document: sidebarDocumentStub,
+                highlights: highlights,
+                onSelectHighlight: selectHighlightFromSidebar,
+                onJumpToPage: jumpToPage,
+                onDeleteHighlight: deleteHighlight,
+                highlightRepository: highlightRepository
+            )
+            .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
+        }
+        .onAppear {
+            highlights = highlightRepository.list(forDocument: documentID)
         }
     }
 
-    // MARK: - Toolbar
-
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            HStack(spacing: 6) {
-                ForEach(HighlightColor.allCases, id: \.self) { color in
-                    Button {
-                        activeColor = color
-                    } label: {
-                        Capsule()
-                            .fill(color.displayColor)
-                            .frame(width: 26, height: 18)
-                            .overlay {
-                                Capsule()
-                                    .strokeBorder(
-                                        Color.primary,
-                                        lineWidth: activeColor == color ? 2 : 0
-                                    )
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(color.localizedLabel)
-                }
-            }
-
-            Toggle(isOn: $allowFingerDrawing) {
-                Label("Parmakla Boyama", systemImage: "hand.draw")
-            }
-            .toggleStyle(.button)
-
-            Button {
-                isShowingVocabulary.toggle()
-            } label: {
-                Label("Kelime Defteri", systemImage: "sidebar.right")
-            }
-
-            Text("\(currentPageIndex + 1) / \(pdfDocument?.pageCount ?? 0)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    // MARK: - Loading
-
-    private func loadDocumentIfNeeded() {
-        guard pdfDocument == nil else { return }
-
-        let url = env.libraryStore.pdfURL(for: document)
-        guard let loaded = PDFDocument(url: url) else {
-            loadError = "\(url.lastPathComponent) okunamadı."
-            return
-        }
-
-        pdfDocument = loaded
-        highlights = env.highlightRepository.list(forDocument: document.id)
-        currentPageIndex = 0
-    }
-
-    // MARK: - Drawing
+    // MARK: - Drawing & Dictionary
 
     private func handleCompleteStroke(
         pageIndex: Int,
@@ -153,30 +164,31 @@ struct ReaderView: View {
         phrase: String?,
         anchorRect: CGRect
     ) {
-        guard let phrase = phrase,
-              !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let phrase = phrase?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !phrase.isEmpty else {
             dismissPopover()
             return
         }
 
-        let lookup = try? env.dictionaryService.lookup(phrase)
-        let summary: String? = {
-            guard let entry = lookup?.entries.first, !entry.meanings.isEmpty else { return nil }
-            return entry.meanings.prefix(2).joined(separator: ", ")
-        }()
+        let lookup = try? dictionaryService.lookup(phrase)
+        let summary = DictionaryService.turkishSummary(for: lookup)
 
         let highlight = FreehandHighlight(
-            documentID: document.id,
+            documentID: documentID,
             pageIndex: pageIndex,
             stroke: stroke,
             extractedText: phrase,
             lookupTerm: lookup?.matchedTerm,
             turkishSummary: summary,
-            color: activeColor
+            color: activeColor,
+            sourceTitle: documentTitle,
+            sourceURL: sourceURLString
         )
 
-        env.highlightRepository.add(highlight)
+        highlightRepository.add(highlight)
         highlights.append(highlight)
+        onHighlightsMutated()
+
         selectedHighlight = highlight
         selectedLookup = lookup
         popoverAnchor = anchorRect
@@ -191,8 +203,6 @@ struct ReaderView: View {
         popoverAnchor = anchorRect
     }
 
-    // MARK: - Highlight actions
-
     private func selectHighlightFromSidebar(_ highlight: FreehandHighlight) {
         currentPageIndex = highlight.pageIndex
         selectedHighlight = highlight
@@ -201,7 +211,7 @@ struct ReaderView: View {
     }
 
     private func jumpToPage(_ pageIndex: Int) {
-        let lastIndex = max((pdfDocument?.pageCount ?? 1) - 1, 0)
+        let lastIndex = max(pdfDocument.pageCount - 1, 0)
         currentPageIndex = min(max(pageIndex, 0), lastIndex)
         dismissPopover()
     }
@@ -210,11 +220,12 @@ struct ReaderView: View {
         guard let index = highlights.firstIndex(where: { $0.id == highlight.id }) else { return }
 
         highlights[index].color = color
-        env.highlightRepository.updateColor(
+        highlightRepository.updateColor(
             id: highlight.id,
-            documentID: document.id,
+            documentID: documentID,
             color: color
         )
+        onHighlightsMutated()
 
         if var selected = selectedHighlight, selected.id == highlight.id {
             selected.color = color
@@ -223,8 +234,9 @@ struct ReaderView: View {
     }
 
     private func deleteHighlight(_ highlight: FreehandHighlight) {
-        env.highlightRepository.delete(id: highlight.id, documentID: document.id)
+        highlightRepository.delete(id: highlight.id, documentID: documentID)
         highlights.removeAll { $0.id == highlight.id }
+        onHighlightsMutated()
 
         if selectedHighlight?.id == highlight.id {
             dismissPopover()
@@ -240,16 +252,14 @@ struct ReaderView: View {
     private func lookupResult(for highlight: FreehandHighlight) -> DictionaryLookupResult? {
         let term = highlight.lookupTerm ?? highlight.extractedText
         guard !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return try? env.dictionaryService.lookup(term)
+        return try? dictionaryService.lookup(term)
     }
-
-    // MARK: - Popover placement
 
     private func popoverPosition(anchor: CGRect?, in size: CGSize) -> CGPoint {
         let popoverWidth: CGFloat = 300
         let estimatedHeight: CGFloat = 260
 
-        guard let anchor = anchor, !anchor.isEmpty else {
+        guard let anchor, !anchor.isEmpty else {
             return CGPoint(
                 x: size.width / 2,
                 y: min(estimatedHeight / 2 + 16, size.height / 2)

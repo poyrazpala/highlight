@@ -21,6 +21,12 @@ public final class DictionaryService: Sendable {
         return try lookupPhrase(words, query: rawText)
     }
 
+    /// Short two-sense Turkish summary stored alongside a highlight.
+    public static func turkishSummary(for lookup: DictionaryLookupResult?) -> String? {
+        guard let entry = lookup?.entries.first, !entry.meanings.isEmpty else { return nil }
+        return entry.meanings.prefix(2).joined(separator: ", ")
+    }
+
     private func lookupPhrase(_ words: [String], query: String) throws -> DictionaryLookupResult? {
         let phrase = words.joined(separator: " ")
 

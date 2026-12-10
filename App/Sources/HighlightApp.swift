@@ -7,7 +7,7 @@ struct HighlightApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LibraryView()
+            RootTabView()
                 .environmentObject(environment)
                 .environmentObject(environment.libraryStore)
         }

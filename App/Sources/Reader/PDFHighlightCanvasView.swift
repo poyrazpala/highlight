@@ -3,8 +3,10 @@ import HighlightCore
 import PDFKit
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
-/// Hosts a `PDFView` with a transparent, Pencil-aware freehand drawing overlay.
+/// Hosts a `PDFView` with a transparent, Pencil- and finger-aware freehand painting layer
+/// that preserves native two-finger pan and pinch-zoom even while finger painting is active.
 struct PDFHighlightCanvasView: UIViewRepresentable {
     let document: PDFDocument
     let highlights: [FreehandHighlight]
@@ -34,8 +36,7 @@ struct PDFHighlightCanvasView: UIViewRepresentable {
         coordinator.pdfView = pdfView
         coordinator.startObserving(pdfView)
 
-        let overlay = container.overlay
-        overlay.onCompleteStroke = { [weak coordinator] pageIndex, stroke, phrase, anchor in
+        container.onCompleteStroke = { [weak coordinator] pageIndex, stroke, phrase, anchor in
             coordinator?.completeStroke(
                 pageIndex: pageIndex,
                 stroke: stroke,
@@ -43,10 +44,10 @@ struct PDFHighlightCanvasView: UIViewRepresentable {
                 anchor: anchor
             )
         }
-        overlay.onSelectExistingHighlight = { [weak coordinator] highlight, anchor in
+        container.onSelectExistingHighlight = { [weak coordinator] highlight, anchor in
             coordinator?.selectHighlight(highlight, anchor: anchor)
         }
-        overlay.onStrokeBegan = { [weak coordinator] in
+        container.onStrokeBegan = { [weak coordinator] in
             coordinator?.strokeBegan()
         }
 
@@ -65,18 +66,16 @@ struct PDFHighlightCanvasView: UIViewRepresentable {
         let pageCount = document.pageCount
         if pageCount > 0 {
             let clampedIndex = min(max(currentPageIndex, 0), pageCount - 1)
-            if let targetPage = document.page(at: clampedIndex), pdfView.page !== targetPage {
+            if let targetPage = document.page(at: clampedIndex), pdfView.currentPage !== targetPage {
                 pdfView.go(to: targetPage)
             }
         }
 
         context.coordinator.syncAnnotations(on: document, highlights: highlights)
 
-        let overlay = container.overlay
-        overlay.pdfView = pdfView
-        overlay.highlights = highlights
-        overlay.activeColor = activeColor
-        overlay.allowFingerDrawing = allowFingerDrawing
+        container.highlights = highlights
+        container.activeColor = activeColor
+        container.allowFingerDrawing = allowFingerDrawing
         pdfView.setNeedsDisplay()
     }
 
@@ -207,7 +206,7 @@ struct PDFHighlightCanvasView: UIViewRepresentable {
 
         private func pageChanged() {
             guard let pdfView = pdfView,
-                  let page = pdfView.page,
+                  let page = pdfView.currentPage,
                   let document = pdfView.document else { return }
 
             let index = document.index(for: page)
@@ -225,224 +224,184 @@ struct PDFHighlightCanvasView: UIViewRepresentable {
     }
 }
 
-// MARK: - Container
+// MARK: - Container & Multi-Touch Painting Coordination
 
-/// Keeps the PDF view and the drawing overlay in the same coordinate space.
-final class PDFHighlightContainerView: UIView {
+/// Wraps `PDFView` with a passive ink display layer and a single-touch highlighter recognizer
+/// so two-finger pan and pinch-zoom always reach `PDFView`'s internal `UIScrollView`.
+final class PDFHighlightContainerView: UIView, UIGestureRecognizerDelegate {
     let pdfView = PDFView()
-    let overlay = FreehandPencilOverlayView()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .systemBackground
-
-        pdfView.translatesAutoresizingMaskIntoConstraints = false
-        overlay.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(pdfView)
-        addSubview(overlay)
-
-        NSLayoutConstraint.activate([
-            pdfView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            pdfView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            pdfView.topAnchor.constraint(equalTo: topAnchor),
-            pdfView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            overlay.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
-            overlay.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
-            overlay.topAnchor.constraint(equalTo: pdfView.topAnchor),
-            overlay.bottomAnchor.constraint(equalTo: pdfView.bottomAnchor)
-        ])
-
-        overlay.pdfView = pdfView
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-// MARK: - Pencil overlay
-
-/// A transparent overlay that captures Apple Pencil (and optionally finger)
-/// strokes while letting ordinary finger gestures reach the PDF view.
-final class FreehandPencilOverlayView: UIView {
-    weak var pdfView: PDFView?
+    let inkOverlay = LiveInkRenderView()
 
     var highlights: [FreehandHighlight] = []
-    var activeColor: HighlightColor = .yellow
-    var allowFingerDrawing = false
+    var activeColor: HighlightColor = .yellow {
+        didSet { inkOverlay.activeColor = activeColor }
+    }
+    var allowFingerDrawing = false {
+        didSet {
+            if oldValue != allowFingerDrawing {
+                updateScrollViewTouchPolicy()
+            }
+        }
+    }
 
     var onCompleteStroke: ((Int, HighlightStroke, String?, CGRect) -> Void)?
     var onSelectExistingHighlight: ((FreehandHighlight, CGRect) -> Void)?
     var onStrokeBegan: (() -> Void)?
 
     private let highlighterLineWidth: Double = 16
-
-    private var livePoints: [StrokePoint] = []
-    private var activeTouch: UITouch?
-    private var activePage: PDFPage?
-    private var strokeStartLocation: CGPoint?
-    private var pendingTapLocation: CGPoint?
-    private var isDrawingStroke = false
+    private var highlighterRecognizer: HighlighterStrokeGestureRecognizer!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .clear
-        isOpaque = false
-        isMultipleTouchEnabled = true
-        isUserInteractionEnabled = true
+        backgroundColor = .systemBackground
+
+        pdfView.translatesAutoresizingMaskIntoConstraints = false
+        inkOverlay.translatesAutoresizingMaskIntoConstraints = false
+        inkOverlay.isUserInteractionEnabled = false
+
+        addSubview(pdfView)
+        addSubview(inkOverlay)
+
+        NSLayoutConstraint.activate([
+            pdfView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            pdfView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            pdfView.topAnchor.constraint(equalTo: topAnchor),
+            pdfView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            inkOverlay.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
+            inkOverlay.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
+            inkOverlay.topAnchor.constraint(equalTo: pdfView.topAnchor),
+            inkOverlay.bottomAnchor.constraint(equalTo: pdfView.bottomAnchor)
+        ])
+
+        let recognizer = HighlighterStrokeGestureRecognizer()
+        recognizer.delegate = self
+        recognizer.container = self
+        addGestureRecognizer(recognizer)
+        self.highlighterRecognizer = recognizer
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    // MARK: Hit testing
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateScrollViewTouchPolicy()
+    }
 
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard isUserInteractionEnabled, !isHidden, alpha > 0.01, bounds.contains(point) else {
-            return nil
+    private func findPDFScrollView(in root: UIView) -> UIScrollView? {
+        if let scrollView = root as? UIScrollView {
+            return scrollView
         }
-
-        let touch = event?.allTouches?.first
-        if touch?.type == .pencil {
-            return self
-        }
-        if allowFingerDrawing {
-            return self
-        }
-        if touch?.type == .direct, highlight(at: point) != nil {
-            return self
+        for subview in root.subviews {
+            if let found = findPDFScrollView(in: subview) {
+                return found
+            }
         }
         return nil
     }
 
-    // MARK: Touch handling
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard activeTouch == nil else { return }
-        guard let touch = touches.first(where: { $0.type == .pencil }) ?? touches.first else { return }
-
-        let location = touch.location(in: self)
-        activeTouch = touch
-        strokeStartLocation = location
-        pendingTapLocation = nil
-
-        if touch.type == .pencil || allowFingerDrawing {
-            beginStroke(at: location, force: normalizedForce(for: touch))
-        } else if touch.type == .direct {
-            pendingTapLocation = location
+    private func updateScrollViewTouchPolicy() {
+        guard let scrollView = findPDFScrollView(in: pdfView) else { return }
+        // In finger-painting mode, 1 finger paints/taps words while 2 fingers pan & zoom smoothly.
+        let desiredMinTouches = allowFingerDrawing ? 2 : 1
+        if scrollView.panGestureRecognizer.minimumNumberOfTouches != desiredMinTouches {
+            scrollView.panGestureRecognizer.minimumNumberOfTouches = desiredMinTouches
         }
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = activeTouch, touches.contains(touch), isDrawingStroke else { return }
+    // MARK: UIGestureRecognizerDelegate
 
-        let samples = event?.coalescedTouches(for: touch) ?? [touch]
-        for sample in samples {
-            appendPoint(sample.location(in: self), force: normalizedForce(for: sample))
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        // Allow simultaneous evaluation while waiting to disambiguate 1-finger paint vs 2-finger pinch/pan.
+        if otherGestureRecognizer is UIPinchGestureRecognizer {
+            return true
         }
-        setNeedsDisplay()
-    }
-
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = activeTouch, touches.contains(touch) else { return }
-        let end = touch.location(in: self)
-
-        if isDrawingStroke {
-            appendPoint(end, force: normalizedForce(for: touch))
-            let start = strokeStartLocation ?? end
-            let moved = hypot(Double(end.x - start.x), Double(end.y - start.y))
-
-            if touch.type == .direct, moved < 8, let existing = highlight(at: start) {
-                notifySelection(existing)
-            } else {
-                finishStroke()
-            }
-        } else if let pendingTapLocation,
-                  let start = strokeStartLocation,
-                  hypot(Double(end.x - start.x), Double(end.y - start.y)) < 8,
-                  let existing = highlight(at: pendingTapLocation) {
-            notifySelection(existing)
+        if let pan = otherGestureRecognizer as? UIPanGestureRecognizer,
+           pan.minimumNumberOfTouches >= 2 {
+            return true
         }
-
-        resetStrokeState()
-        setNeedsDisplay()
+        return false
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        resetStrokeState()
-        setNeedsDisplay()
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        // Prevent PDFView's internal 1-finger text-selection drag/long-press from stealing active highlighter strokes.
+        guard gestureRecognizer === highlighterRecognizer, allowFingerDrawing else {
+            return false
+        }
+        if otherGestureRecognizer is UIPinchGestureRecognizer {
+            return false
+        }
+        if let pan = otherGestureRecognizer as? UIPanGestureRecognizer, pan.minimumNumberOfTouches >= 2 {
+            return false
+        }
+        return true
     }
 
-    // MARK: Live rendering
+    // MARK: Hit testing & Word Extraction Helpers
 
-    override func draw(_ rect: CGRect) {
-        guard let context = UIGraphicsGetCurrentContext(), !livePoints.isEmpty else { return }
+    fileprivate func highlight(at point: CGPoint) -> FreehandHighlight? {
+        guard let page = pdfView.page(for: point, nearest: true),
+              let document = pdfView.document else { return nil }
 
-        context.saveGState()
-        defer { context.restoreGState() }
+        let pagePoint = pdfView.convert(point, to: page)
+        let pageIndex = document.index(for: page)
+        let candidates = highlights.filter { $0.pageIndex == pageIndex }
 
-        context.setBlendMode(.multiply)
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-        context.setLineWidth(CGFloat(highlighterLineWidth))
-
-        let rgb = activeColor.rgb
-        let color = UIColor(
-            red: CGFloat(rgb.red),
-            green: CGFloat(rgb.green),
-            blue: CGFloat(rgb.blue),
-            alpha: 0.3
+        return StrokeWordExtractor.hitTest(
+            point: StrokePoint(x: Double(pagePoint.x), y: Double(pagePoint.y)),
+            in: candidates,
+            padding: 10.0
         )
-        context.setStrokeColor(color.cgColor)
-        context.setFillColor(color.cgColor)
-
-        if livePoints.count == 1, let point = livePoints.first {
-            let radius = CGFloat(highlighterLineWidth) / 2
-            context.fillEllipse(in: CGRect(
-                x: CGFloat(point.x) - radius,
-                y: CGFloat(point.y) - radius,
-                width: radius * 2,
-                height: radius * 2
-            ))
-        } else {
-            context.addPath(FreehandStrokePath.path(for: livePoints))
-            context.strokePath()
-        }
     }
 
-    // MARK: Stroke lifecycle
-
-    private func beginStroke(at location: CGPoint, force: Double) {
-        guard let pdfView = pdfView,
-              let page = pdfView.page(for: location, nearest: true) ?? pdfView.page else { return }
-
-        activePage = page
-        livePoints = [StrokePoint(x: Double(location.x), y: Double(location.y), force: force)]
-        isDrawingStroke = true
-        onStrokeBegan?()
-        setNeedsDisplay()
+    fileprivate func notifySelection(_ highlight: FreehandHighlight) {
+        guard let page = pdfView.document?.page(at: highlight.pageIndex) else { return }
+        let anchor = pdfView.convert(highlight.boundingBox.cgRect, from: page)
+        onSelectExistingHighlight?(highlight, anchor)
     }
 
-    private func appendPoint(_ location: CGPoint, force: Double) {
-        guard let last = livePoints.last else {
-            livePoints = [StrokePoint(x: Double(location.x), y: Double(location.y), force: force)]
-            return
+    /// Highlights a single tapped word when the user taps directly on text in painting mode.
+    fileprivate func highlightWordAtTap(_ location: CGPoint) -> Bool {
+        guard let page = pdfView.page(for: location, nearest: true),
+              let document = pdfView.document else { return false }
+
+        let pagePoint = pdfView.convert(location, to: page)
+        guard let selection = page.selectionForWord(at: pagePoint),
+              let rawWord = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawWord.isEmpty else {
+            return false
         }
 
-        let dx = Double(location.x) - last.x
-        let dy = Double(location.y) - last.y
-        guard dx * dx + dy * dy >= 1 else { return }
-        livePoints.append(StrokePoint(x: Double(location.x), y: Double(location.y), force: force))
+        let wordBounds = selection.bounds(for: page)
+        guard !wordBounds.isEmpty else { return false }
+
+        let midY = Double(wordBounds.midY)
+        let lineWidth = max(min(Double(wordBounds.height) * 0.95, 20.0), 12.0)
+        let pagePoints = [
+            StrokePoint(x: Double(wordBounds.minX) + 1.0, y: midY),
+            StrokePoint(x: Double(wordBounds.maxX) - 1.0, y: midY)
+        ]
+        let stroke = HighlightStroke(points: pagePoints, lineWidth: lineWidth)
+        let cleaned = StrokeWordExtractor.extractPhrase(
+            from: [WordHit(word: rawWord, rect: HighlightRect(cgRect: wordBounds))]
+        ) ?? rawWord
+        let pageIndex = document.index(for: page)
+        let viewAnchor = pdfView.convert(wordBounds, from: page)
+        onCompleteStroke?(pageIndex, stroke, cleaned, viewAnchor)
+        return true
     }
 
-    private func finishStroke() {
-        guard let pdfView = pdfView,
-              let page = activePage,
-              let document = pdfView.document,
-              !livePoints.isEmpty else { return }
+    fileprivate func commitFreehandStroke(points: [StrokePoint], page: PDFPage) {
+        guard let document = pdfView.document, !points.isEmpty else { return }
 
-        let pagePoints = livePoints.map { point -> StrokePoint in
+        let pagePoints = points.map { point -> StrokePoint in
             let converted = pdfView.convert(
                 CGPoint(x: CGFloat(point.x), y: CGFloat(point.y)),
                 to: page
@@ -455,7 +414,7 @@ final class FreehandPencilOverlayView: UIView {
         }
 
         let stroke = HighlightStroke(points: pagePoints, lineWidth: highlighterLineWidth)
-        let samples = StrokeWordExtractor.sampleCenterline(points: pagePoints, step: 5.0)
+        let samples = StrokeWordExtractor.sampleCenterline(points: pagePoints, step: 4.5)
 
         var hits: [WordHit] = []
         for offset in StrokeWordExtractor.verticalFallbackOffsets() {
@@ -487,42 +446,8 @@ final class FreehandPencilOverlayView: UIView {
 
         let phrase = StrokeWordExtractor.extractPhrase(from: hits)
         let pageIndex = document.index(for: page)
-        let anchor = anchorRect(for: livePoints)
+        let anchor = anchorRect(for: points)
         onCompleteStroke?(pageIndex, stroke, phrase, anchor)
-    }
-
-    private func resetStrokeState() {
-        livePoints.removeAll()
-        activeTouch = nil
-        activePage = nil
-        strokeStartLocation = nil
-        pendingTapLocation = nil
-        isDrawingStroke = false
-    }
-
-    // MARK: Geometry
-
-    private func highlight(at point: CGPoint) -> FreehandHighlight? {
-        guard let pdfView = pdfView,
-              let page = pdfView.page(for: point, nearest: true),
-              let document = pdfView.document else { return nil }
-
-        let pagePoint = pdfView.convert(point, to: page)
-        let pageIndex = document.index(for: page)
-        let candidates = highlights.filter { $0.pageIndex == pageIndex }
-
-        return StrokeWordExtractor.hitTest(
-            point: StrokePoint(x: Double(pagePoint.x), y: Double(pagePoint.y)),
-            in: candidates
-        )
-    }
-
-    private func notifySelection(_ highlight: FreehandHighlight) {
-        guard let pdfView = pdfView,
-              let page = pdfView.document?.page(at: highlight.pageIndex) else { return }
-
-        let anchor = pdfView.convert(highlight.boundingBox.cgRect, from: page)
-        onSelectExistingHighlight?(highlight, anchor)
     }
 
     private func anchorRect(for points: [StrokePoint]) -> CGRect {
@@ -546,6 +471,243 @@ final class FreehandPencilOverlayView: UIView {
             width: CGFloat(maxX - minX + highlighterLineWidth),
             height: CGFloat(maxY - minY + highlighterLineWidth)
         )
+    }
+}
+
+// MARK: - Passive Live Ink View
+
+final class LiveInkRenderView: UIView {
+    var activeColor: HighlightColor = .yellow
+    var livePoints: [StrokePoint] = [] {
+        didSet { setNeedsDisplay() }
+    }
+    private let highlighterLineWidth: CGFloat = 16
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext(), !livePoints.isEmpty else { return }
+
+        context.saveGState()
+        defer { context.restoreGState() }
+
+        context.setBlendMode(.multiply)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.setLineWidth(highlighterLineWidth)
+
+        let rgb = activeColor.rgb
+        let color = UIColor(
+            red: CGFloat(rgb.red),
+            green: CGFloat(rgb.green),
+            blue: CGFloat(rgb.blue),
+            alpha: 0.34
+        )
+        context.setStrokeColor(color.cgColor)
+        context.setFillColor(color.cgColor)
+
+        if livePoints.count == 1, let point = livePoints.first {
+            let radius = highlighterLineWidth / 2
+            context.fillEllipse(in: CGRect(
+                x: CGFloat(point.x) - radius,
+                y: CGFloat(point.y) - radius,
+                width: radius * 2,
+                height: radius * 2
+            ))
+        } else {
+            context.addPath(FreehandStrokePath.path(for: livePoints))
+            context.strokePath()
+        }
+    }
+}
+
+// MARK: - Single-Touch / Pencil Highlighter Gesture Recognizer
+
+private final class HighlighterStrokeGestureRecognizer: UIGestureRecognizer {
+    weak var container: PDFHighlightContainerView?
+
+    private var trackedTouch: UITouch?
+    private var activeTouchCount = 0
+    private var startLocation: CGPoint = .zero
+    private var activePage: PDFPage?
+    private var points: [StrokePoint] = []
+    private var didBeginDrawing = false
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = true
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func reset() {
+        super.reset()
+        trackedTouch = nil
+        activeTouchCount = 0
+        startLocation = .zero
+        activePage = nil
+        points.removeAll()
+        didBeginDrawing = false
+        container?.inkOverlay.livePoints = []
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        guard let container else {
+            state = .failed
+            return
+        }
+
+        activeTouchCount += touches.count
+
+        // If a second finger touches down (pinch-zoom or two-finger pan), immediately yield to PDFView.
+        let totalEventTouches = event.allTouches?.filter { $0.phase != .ended && $0.phase != .cancelled }.count ?? activeTouchCount
+        if totalEventTouches > 1 {
+            if points.count < 12 {
+                container.inkOverlay.livePoints = []
+                state = didBeginDrawing ? .cancelled : .failed
+                return
+            }
+        }
+
+        guard trackedTouch == nil else { return }
+
+        if let pencilTouch = touches.first(where: { $0.type == .pencil }) {
+            let loc = pencilTouch.location(in: container)
+            guard let page = container.pdfView.page(for: loc, nearest: true) ?? container.pdfView.currentPage else {
+                state = .failed
+                return
+            }
+            trackedTouch = pencilTouch
+            startLocation = loc
+            activePage = page
+            didBeginDrawing = true
+            points = [StrokePoint(x: Double(loc.x), y: Double(loc.y), force: normalizedForce(for: pencilTouch))]
+            container.inkOverlay.livePoints = points
+            container.onStrokeBegan?()
+            state = .began
+            return
+        }
+
+        guard let directTouch = touches.first(where: { $0.type == .direct }) else {
+            state = .failed
+            return
+        }
+
+        let loc = directTouch.location(in: container)
+        if container.allowFingerDrawing {
+            guard let page = container.pdfView.page(for: loc, nearest: true) ?? container.pdfView.currentPage else {
+                state = .failed
+                return
+            }
+            trackedTouch = directTouch
+            startLocation = loc
+            activePage = page
+            points = [StrokePoint(x: Double(loc.x), y: Double(loc.y), force: 1.0)]
+            // Stay in .possible until finger moves >= 6pt so 2-finger pinch/scroll can start cleanly.
+        } else if container.highlight(at: loc) != nil {
+            trackedTouch = directTouch
+            startLocation = loc
+        } else {
+            state = .failed
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        guard let container, let touch = trackedTouch, touches.contains(touch) else { return }
+
+        let totalEventTouches = event.allTouches?.filter { $0.phase != .ended && $0.phase != .cancelled }.count ?? activeTouchCount
+        if touch.type == .direct && totalEventTouches > 1 && points.count < 12 {
+            container.inkOverlay.livePoints = []
+            state = didBeginDrawing ? .cancelled : .failed
+            return
+        }
+
+        let loc = touch.location(in: container)
+        let moved = hypot(loc.x - startLocation.x, loc.y - startLocation.y)
+
+        if touch.type == .direct && !container.allowFingerDrawing {
+            if moved > 8 {
+                state = .failed
+            }
+            return
+        }
+
+        if !didBeginDrawing {
+            guard moved >= 5 else { return }
+            didBeginDrawing = true
+            container.onStrokeBegan?()
+            state = .began
+        } else {
+            state = .changed
+        }
+
+        let samples = event.coalescedTouches(for: touch) ?? [touch]
+        for sample in samples {
+            let p = sample.location(in: container)
+            appendPoint(p, force: normalizedForce(for: sample))
+        }
+        container.inkOverlay.livePoints = points
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        activeTouchCount = max(0, activeTouchCount - touches.count)
+        guard let container, let touch = trackedTouch, touches.contains(touch) else { return }
+
+        let end = touch.location(in: container)
+        let moved = hypot(end.x - startLocation.x, end.y - startLocation.y)
+
+        if didBeginDrawing {
+            appendPoint(end, force: normalizedForce(for: touch))
+            if let page = activePage {
+                container.commitFreehandStroke(points: points, page: page)
+            }
+            container.inkOverlay.livePoints = []
+            state = .ended
+            return
+        }
+
+        // Clean single tap (< 8pt movement)
+        if moved < 8 {
+            if let existing = container.highlight(at: startLocation) {
+                container.notifySelection(existing)
+                state = .ended
+                return
+            }
+            if container.allowFingerDrawing, container.highlightWordAtTap(startLocation) {
+                state = .ended
+                return
+            }
+        }
+
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        container?.inkOverlay.livePoints = []
+        state = didBeginDrawing ? .cancelled : .failed
+    }
+
+    private func appendPoint(_ location: CGPoint, force: Double) {
+        guard let last = points.last else {
+            points = [StrokePoint(x: Double(location.x), y: Double(location.y), force: force)]
+            return
+        }
+        let dx = Double(location.x) - last.x
+        let dy = Double(location.y) - last.y
+        guard dx * dx + dy * dy >= 1 else { return }
+        points.append(StrokePoint(x: Double(location.x), y: Double(location.y), force: force))
     }
 
     private func normalizedForce(for touch: UITouch) -> Double {

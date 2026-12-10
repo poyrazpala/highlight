@@ -1,6 +1,10 @@
 # Highlight
 
-Highlight is an iPadOS reading and study companion for English–Turkish vocabulary. Draw a freehand highlighter stroke over a word or phrase with Apple Pencil; Highlight extracts the covered text, looks it up in an offline dictionary, and keeps a per-document vocabulary list for review.
+Highlight is an iOS & iPadOS English–Turkish study companion built around a **floating edge highlighter toolbar**—paint over words directly where you already read without manually importing files:
+
+- **Safari Web Extension (`HighlightSafariExtension`):** Injects an edge-docked floating highlighter toolbar and freehand `<canvas>` brush onto any web article in Safari. Paint over a word or phrase with a finger or Apple Pencil to look it up in the offline EN–TR dictionary and save it to your vocabulary list.
+- **System-Wide Action Extension (`HighlightActionExtension` — *"Highlight ile Boya"*):** Opens over any PDF, article URL, or selected text from the iOS/iPadOS Share Sheet (Files, Books, Chrome, Mail, WhatsApp) with the same floating side toolbar and freehand highlighter layer—no library import needed.
+- **Universal iPhone & iPad App (`Highlight`):** Collects all words painted across Safari and PDF overlays via the shared App Group (`group.com.poyrazpala.highlight`) for search, flashcard review, CSV export, and optional in-place PDF reading.
 
 ## Parts
 
@@ -9,7 +13,7 @@ Highlight is an iPadOS reading and study companion for English–Turkish vocabul
 | **HighlightCore** | Swift Package | Shared models, offline dictionary access, stroke geometry, highlight/vocabulary persistence, converter client. |
 | **Offline EN–TR Dictionary** | SQLite database | Read-only English–Turkish dictionary queried by normalized headword with lemmatized fallbacks. |
 | **PPTX → PDF Converter Service** | FastAPI + LibreOffice | Converts uploaded `.pptx` decks to PDF over `POST /convert`; the app caches results for offline reading. |
-| **Highlight iPadOS App** | SwiftUI app | Apple Pencil freehand highlighter, word extraction, dictionary popover, vocabulary review, Web-to-PDF capture. |
+| **Highlight Universal iOS/iPadOS App** | SwiftUI app + extensions | Safari floating brush toolbar, Share-Sheet PDF painting overlay (`Highlight ile Boya`), cross-surface vocabulary hub & flashcards. |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for design details.
 

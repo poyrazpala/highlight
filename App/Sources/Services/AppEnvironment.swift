@@ -13,6 +13,9 @@ final class AppEnvironment: ObservableObject {
     let libraryStore: DocumentLibraryStore
     let converterCacheDirectory: URL
 
+    /// All highlights collected across Safari Web Extension, Action Extension and PDFs.
+    @Published private(set) var allHighlights: [FreehandHighlight] = []
+
     /// Base URL of the PPTX-to-PDF converter, persisted in `UserDefaults`.
     @Published var converterBaseURL: String {
         didSet {
@@ -31,26 +34,46 @@ final class AppEnvironment: ObservableObject {
         self.converterBaseURL = defaults.string(forKey: Self.converterBaseURLDefaultsKey)
             ?? Self.defaultConverterBaseURL
 
-        let documentsDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? fileManager.temporaryDirectory
+        let sharedContainer = SharedWorkspace.containerDirectory(fileManager: fileManager)
         self.libraryStore = DocumentLibraryStore(
-            baseDirectory: documentsDirectory,
+            baseDirectory: sharedContainer,
             fileManager: fileManager
         )
 
-        let applicationSupportDirectory = fileManager.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? documentsDirectory
         self.highlightRepository = HighlightRepository(
-            baseDirectory: applicationSupportDirectory.appendingPathComponent("Highlights", isDirectory: true)
+            baseDirectory: SharedWorkspace.highlightsDirectory(fileManager: fileManager)
         )
 
         let cachesDirectory = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? documentsDirectory
+            ?? sharedContainer
         self.converterCacheDirectory = cachesDirectory.appendingPathComponent("PPTXConverter", isDirectory: true)
 
-        self.dictionaryService = Self.makeDictionaryService(bundle: bundle)
+        self.dictionaryService = SharedWorkspace.makeDictionaryService(
+            bundle: bundle,
+            fileManager: fileManager
+        )
+
+        self.allHighlights = highlightRepository.listAll()
+    }
+
+    /// Reloads the cross-surface vocabulary list from the shared App Group repository.
+    func reloadAllHighlights() {
+        allHighlights = highlightRepository.listAll()
+    }
+
+    func recordHighlight(_ highlight: FreehandHighlight) {
+        highlightRepository.add(highlight)
+        reloadAllHighlights()
+    }
+
+    func updateHighlightColor(id: UUID, documentID: String, color: HighlightColor) {
+        highlightRepository.updateColor(id: id, documentID: documentID, color: color)
+        reloadAllHighlights()
+    }
+
+    func removeHighlight(id: UUID, documentID: String) {
+        highlightRepository.delete(id: id, documentID: documentID)
+        reloadAllHighlights()
     }
 
     /// A converter client for the current address, or `nil` when the address is invalid.
@@ -71,23 +94,4 @@ final class AppEnvironment: ObservableObject {
         }
         return url
     }
-
-    private static func makeDictionaryService(bundle: Bundle) -> DictionaryService {
-        guard let url = bundle.url(forResource: "en_tr", withExtension: "sqlite") else {
-            assertionFailure("en_tr.sqlite is missing from the app bundle.")
-            return DictionaryService(store: EmptyDictionaryStore())
-        }
-
-        do {
-            return DictionaryService(store: try SQLiteDictionaryStore(url: url))
-        } catch {
-            assertionFailure("Could not open en_tr.sqlite: \(error)")
-            return DictionaryService(store: EmptyDictionaryStore())
-        }
-    }
-}
-
-/// Keeps the app usable (without definitions) if the bundled dictionary is unavailable.
-private struct EmptyDictionaryStore: DictionaryStoring {
-    func lookup(normalizedTerm: String) -> [DictionaryEntry] { [] }
 }

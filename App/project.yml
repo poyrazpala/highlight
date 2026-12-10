@@ -29,16 +29,30 @@ targets:
     dependencies:
       - package: HighlightCore
         product: HighlightCore
+      - target: HighlightSafariExtension
+        embed: true
+      - target: HighlightActionExtension
+        embed: true
+
+    entitlements:
+      path: HighlightShared.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.poyrazpala.highlight
 
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: Highlight
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         "UISupportedInterfaceOrientations~ipad":
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown
@@ -71,12 +85,112 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.poyrazpala.highlight
         PRODUCT_NAME: Highlight
-        TARGETED_DEVICE_FAMILY: "2"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Info.plist
         CODE_SIGN_STYLE: Automatic
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "2"
         ENABLE_PREVIEWS: YES
+
+  HighlightSafariExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+
+    sources:
+      - path: SafariExtension/SafariWebExtensionHandler.swift
+      - path: SafariExtension/Resources
+        buildPhase: resources
+      - path: ../Resources/en_tr.sqlite
+        buildPhase: resources
+
+    dependencies:
+      - package: HighlightCore
+        product: HighlightCore
+      - sdk: SafariServices.framework
+
+    entitlements:
+      path: HighlightShared.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.poyrazpala.highlight
+
+    info:
+      path: SafariExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Highlight Toolbar
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.poyrazpala.highlight.safari-extension
+        PRODUCT_NAME: HighlightSafariExtension
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SafariExtension/Info.plist
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "2"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  HighlightActionExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+
+    sources:
+      - path: ActionExtension/ActionViewController.swift
+      - path: Sources/Reader
+      - path: Sources/Models/LibraryDocument.swift
+      - path: Sources/Views/VocabularySidebarView.swift
+      - path: Sources/Services/WebArticleToPDFConverter.swift
+      - path: ../Resources/en_tr.sqlite
+        buildPhase: resources
+
+    dependencies:
+      - package: HighlightCore
+        product: HighlightCore
+
+    entitlements:
+      path: HighlightShared.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.poyrazpala.highlight
+
+    info:
+      path: ActionExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Highlight ile Boya
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ui-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ActionViewController
+          NSExtensionAttributes:
+            NSExtensionServiceRoleType: NSExtensionServiceRoleTypeViewer
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 1
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.poyrazpala.highlight.action-extension
+        PRODUCT_NAME: HighlightActionExtension
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: ActionExtension/Info.plist
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "2"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_EXTENSION"

@@ -46,9 +46,13 @@ A read-only SQLite database shipped with the app. Entries are normalized English
 
 A small Python service that accepts a presentation upload and runs LibreOffice headless to produce a PDF. It is intentionally stateless: the iPad app owns caching and offline reuse of converted decks. The client contract is `POST /convert` with multipart field `file`.
 
-## 4. iPadOS SwiftUI App
+## 4. Universal iOS & iPadOS App + Floating Toolbar Extensions
 
-The app provides the Pencil-driven highlighter, the document/web reader (Web-to-PDF), the dictionary popover, and vocabulary review UI. It depends on HighlightCore for all shared behavior so the app layer stays focused on presentation and input.
+All three iOS targets share `HighlightCore` and persist highlights/vocabulary inside the `group.com.poyrazpala.highlight` App Group via `SharedWorkspace`:
+
+- **`Highlight` (Universal iPhone + iPad App):** Primary `GlobalVocabularyHubView` (cross-source search, offline dictionary lookup, flashcard review, CSV export), in-place PDF opening (`.onOpenURL`), and optional local reader.
+- **`HighlightSafariExtension` (Safari Web Extension):** Renders a Shadow-DOM edge-docked floating toolbar and freehand `<canvas>` brush on web articles, resolving painted DOM words and querying `SafariWebExtensionHandler` → `DictionaryService` (`en_tr.sqlite`).
+- **`HighlightActionExtension` (*"Highlight ile Boya"* Action Extension):** Presents `PDFOverlayReaderView` (with `FloatingHighlighterToolbar` and 1-finger painting + 2-finger pan/zoom) directly over any app from the Share Sheet without importing files into a library.
 
 ## Data flow
 

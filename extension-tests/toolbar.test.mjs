@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium, webkit } from "playwright";
 import { buildExtension, loadBackend, root } from "./load-backend.mjs";
+import * as hand from "./page-helpers.mjs";
 
 const script = readFileSync(path.join(root, "App/SafariExtension/Resources/content.js"), "utf8");
 const article = `<!doctype html><html lang="en"><title>Article</title>
@@ -43,54 +44,18 @@ for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
       }
       await page?.context().close();
       const context = await browser.newContext({ viewport, hasTouch: true });
+      await hand.provideAPI(context, { answer: (message) => answer(message), stored: backend.stored });
       page = await context.newPage();
       page.errors = [];
       page.on("pageerror", (error) => page.errors.push(error.message));
-      await page.exposeFunction("answerNative", (message) => answer(message));
-      await page.exposeFunction("answerStorage", async (verb, value) => {
-        if (verb === "get") return backend.stored.has(value) ? { [value]: backend.stored.get(value) } : {};
-        if (verb === "set") for (const [key, each] of Object.entries(value)) backend.stored.set(key, each);
-        if (verb === "remove") backend.stored.delete(value);
-      });
       await page.goto(origin + address);
-      await page.evaluate(() => {
-        const storage = (verb) => (value) => window.answerStorage(verb, value);
-        window.browser = {
-          runtime: {
-            sendMessage: ({ nativeAction, payload }) => window.answerNative({ action: nativeAction, ...payload }),
-            onMessage: { addListener() {} }
-          },
-          storage: { local: { get: storage("get"), set: storage("set"), remove: storage("remove") } }
-        };
-      });
       await page.evaluate(script);
     }
 
-    const pen = () => page.locator("[data-action=toggle-paint]").click();
-    const card = () => page.locator(".popover").innerText({ timeout: 3000 });
-    const marks = () => page.locator("mark").allInnerTexts();
-
-    const boxOf = (selector, word, nth = 0) => page.evaluate(([selector, word, nth]) => {
-      const walker = document.createTreeWalker(document.querySelector(selector), NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        for (let i = -1; (i = walker.currentNode.nodeValue.indexOf(word, i + 1)) >= 0;) {
-          if (nth-- > 0) continue;
-          const range = document.createRange();
-          range.setStart(walker.currentNode, i);
-          range.setEnd(walker.currentNode, i + word.length);
-          const box = range.getBoundingClientRect();
-          return { left: box.left, right: box.right, y: (box.top + box.bottom) / 2 };
-        }
-      }
-    }, [selector, word, nth]);
-
-    async function paint(selector, word, nth) {
-      const box = await boxOf(selector, word, nth);
-      await page.mouse.move(box.left + 1, box.y);
-      await page.mouse.down();
-      await page.mouse.move(box.right - 1, box.y, { steps: 8 });
-      await page.mouse.up();
-    }
+    const pen = () => hand.pen(page);
+    const card = () => hand.card(page);
+    const marks = () => hand.marks(page);
+    const paint = (selector, word, nth) => hand.paint(page, selector, word, nth);
 
     test("shows every meaning of a painted word", async () => {
       await open();
@@ -174,11 +139,23 @@ for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
     test("says so when there is no text under the stroke", async () => {
       await open();
       await pen();
-      await page.mouse.move(200, 900);
-      await page.mouse.down();
-      await page.mouse.move(420, 900, { steps: 5 });
-      await page.mouse.up();
+      await hand.drag(page, { x: 200, y: 900 }, { x: 420, y: 900 });
       assert.match(await page.locator(".toast").innerText(), /seçilebilir yazı yok/);
+    });
+
+    test("a mouse button released outside the page ends the stroke unpainted", async () => {
+      await open();
+      await pen();
+      const box = await hand.boxOf(page, "#p1", "ancient");
+      await page.mouse.move(box.left + 1, box.y);
+      await page.mouse.down();
+      await page.mouse.move(box.right - 1, box.y, { steps: 5 });
+      await page.locator("#paint-layer").dispatchEvent("pointermove", {
+        pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 0, clientX: 500, clientY: 700
+      });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      assert.deepEqual(await marks(), []);
     });
 
     test("the page works again once the pen is put away", async () => {

@@ -27,7 +27,7 @@ App/SafariExtension/      Toolbar and PDF viewer, shared by the Safari and Chrom
 ChromeExtension/          Chrome's manifest and its dictionary/storage backend
 Resources/en_tr.sqlite    Offline EN–TR SQLite dictionary bundled with the app
 tools/                    Dictionary builder (build_dict.py), its curated entries and tests
-extension-tests/          Tests of the Chrome extension's lookup and storage
+extension-tests/          Tests of the toolbar, PDF viewer, lookup and storage, in WebKit and Chromium
 converter-service/        FastAPI + LibreOffice PPTX → PDF service, Dockerfile and tests
 ```
 
@@ -48,11 +48,17 @@ With Xcode 16+:
 swift test --package-path Packages/HighlightCore
 ```
 
-The lookup exists in Swift (Safari, the app) and JavaScript (Chrome). Both run the cases in `Tests/HighlightCoreTests/Fixtures/lookup-cases.json`; the JavaScript side needs Node 20+:
+The lookup exists in Swift (Safari, the app) and JavaScript (Chrome). Both run the cases in `Tests/HighlightCoreTests/Fixtures/lookup-cases.json`; the JavaScript side needs Node 20+.
+
+The toolbar and the PDF viewer are tested in WebKit (Safari's engine) and Chromium, and the built extension in Chromium:
 
 ```sh
-node --test extension-tests/
+cd extension-tests
+npm ci && npx playwright install chromium webkit
+npm test
 ```
+
+WebKit on a computer is not Safari on an iPad: the extension's own side (permissions, the native dictionary, Apple Pencil) still has to be tried on a device. GitHub runs all tests and builds the iOS app on every push (`.github/workflows/tests.yml`).
 
 With CommandLineTools only (the Swift Testing macro plugin ships under `.../host/plugins/testing`):
 

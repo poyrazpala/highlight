@@ -44,11 +44,36 @@ function isPDFAddress(address) {
   return isArxiv || /\.pdf$/i.test(url.pathname);
 }
 
-function openInViewer(tabId, address) {
-  const viewer = api.runtime.getURL("viewer.html") + "?file=" + encodeURIComponent(address);
-  api.tabs.update(tabId, { url: viewer });
+/// Opens a PDF in the viewer. The PDF's own address stays in the tab's history, so Back leads
+/// from the viewer to it, and opening the viewer again would trap the reader there: a tab that
+/// comes to a PDF from that PDF's viewer goes one step further back instead.
+async function openInViewer(tabId, address) {
+  const key = `viewer:${tabId}`;
+  if ((await api.storage.session.get(key))[key] === address) {
+    await api.storage.session.remove(key);
+    try {
+      await api.tabs.goBack(tabId);
+      return;
+    } catch (_err) {
+      // The PDF was opened in a tab of its own: there is nothing before it.
+    }
+  }
+  await api.storage.session.set({ [key]: address });
+  await api.tabs.update(tabId, { url: viewerFor(address) });
 }
 
-api.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url && isPDFAddress(changeInfo.url)) openInViewer(tabId, changeInfo.url);
+function viewerFor(address) {
+  return api.runtime.getURL("viewer.html") + "?file=" + encodeURIComponent(address);
+}
+
+api.tabs.onUpdated.addListener(async (tabId, { url }) => {
+  if (!url) return;
+  if (isPDFAddress(url)) {
+    await openInViewer(tabId, url);
+    return;
+  }
+  const key = `viewer:${tabId}`;
+  const shown = (await api.storage.session.get(key))[key];
+  if (shown && url !== shown && url !== viewerFor(shown)) await api.storage.session.remove(key);
 });
+api.tabs.onRemoved.addListener((tabId) => api.storage.session.remove(`viewer:${tabId}`));

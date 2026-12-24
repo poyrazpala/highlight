@@ -660,8 +660,53 @@
         }
         return a.rect.left - b.rect.left;
       });
-      return { existingId: null, hits };
+      return { existingId: null, hits: withOtherHalves(hits) };
     });
+  }
+
+  /// Whether the text ends with this word and a hyphen; a soft one counts as part of the word.
+  function isDivided({ textNode, start, end }) {
+    return /^[^-\u2010\u2011\u00AD]+[-\u2010\u2011\u00AD]\s*$/.test(textNode.nodeValue.slice(start)) &&
+      !/\S\s*\S/.test(textNode.nodeValue.slice(end));
+  }
+
+  /// A word divided between two lines of a PDF ("trans-" / "lation") is two pieces of text.
+  /// Painting one of them means the whole word.
+  function withOtherHalves(hits) {
+    if (!hits.length) return hits;
+    const first = hits[0];
+    const last = hits[hits.length - 1];
+    const { root } = scopeOf(last.textNode);
+
+    const neighbour = (node, step) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      walker.currentNode = node;
+      while (walker[step]()) if (walker.currentNode.nodeValue.trim()) return walker.currentNode;
+      return null;
+    };
+    const piece = (textNode, start, end) => {
+      const range = document.createRange();
+      range.setStart(textNode, start);
+      range.setEnd(textNode, end);
+      return { word: trimWord(textNode.nodeValue.slice(start, end)), rect: range.getBoundingClientRect(), range, textNode, start, end };
+    };
+    const isBelow = (lower, upper) => lower.rect.top > upper.rect.top + upper.rect.height * 0.5;
+
+    const after = isDivided(last) && neighbour(last.textNode, "nextNode");
+    const start = after && /^\s*(\p{Ll}[\p{L}'\u2019]*)/u.exec(after.nodeValue);
+    if (start) {
+      const rest = piece(after, start[0].length - start[1].length, start[0].length);
+      if (isBelow(rest, last)) hits = [...hits, rest];
+    }
+
+    const before = /^\s*$/.test(first.textNode.nodeValue.slice(0, first.start)) && /^\p{Ll}/u.test(first.word) &&
+      neighbour(first.textNode, "previousNode");
+    const end = before && /([\p{L}'\u2019]+)[-\u2010\u2011\u00AD]\s*$/u.exec(before.nodeValue);
+    if (end) {
+      const rest = piece(before, end.index, end.index + end[1].length);
+      if (isBelow(first, rest)) hits = [rest, ...hits];
+    }
+    return hits;
   }
 
   /// Joins painted words into the text to look up.
@@ -677,7 +722,7 @@
       }
       const onNextLine = hit.rect.top > prev.rect.top + prev.rect.height * 0.5;
       // "trans-" at the end of a PDF line and "lation" on the next.
-      if (onNextLine && /^[-\u2010\u2011]\s*$/.test(rest)) return phrase + hit.word;
+      if (onNextLine && isDivided(prev)) return phrase + hit.word;
       // One word split by markup, such as a drop cap.
       const touching = !onNextLine && !rest && hit.start === 0 && hit.rect.left - prev.rect.right < 1;
       return phrase + (touching ? "" : " ") + hit.word;

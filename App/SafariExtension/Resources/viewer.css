@@ -33,7 +33,7 @@ header {
 }
 #title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 #page-label { font-variant-numeric: tabular-nums; opacity: .7; white-space: nowrap; }
-header button, header a, .file-button {
+header button, header a, .file-button, #password button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -54,12 +54,25 @@ header button, header a, .file-button {
 .file-button:focus-within, header button:focus-visible, header a:focus-visible { outline: 2px solid #007aff; }
 #message { max-width: 34em; margin: 20vh auto 0; padding: 0 20px; text-align: center; font-size: 16px; line-height: 1.5; }
 #message:empty { display: none; }
+#password { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+#password input {
+  width: min(240px, 60vw);
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bar);
+  color: inherit;
+  /* Safari on iPhone zooms in on smaller fields. */
+  font: 16px -apple-system, sans-serif;
+}
 #pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; padding: 12px 0; }
 @media (max-width: 600px) {
   #original { display: none; }
 }
 
-.page { position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+.page { scroll-margin-top: 60px; position: relative; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
 .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Invisible, selectable words over the page image (subset of pdf.js' pdf_viewer.css). */
@@ -73,6 +86,9 @@ header button, header a, .file-button {
   text-size-adjust: none;
   transform-origin: 0 0;
   --min-font-size: 1;
+  /* Without these, pdf.js cannot size the layer, and words of turned pages end up elsewhere. */
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
   --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }

@@ -33,6 +33,8 @@ struct ExtensionSetupGuideView: View {
                             "Dosyayı içeri yüklemeden, olduğu yerde yandan yüzen boyama toolbar'ıyla açılır: 1 parmakla boyayın veya kelimeye dokunun, 2 parmakla kaydırıp yakınlaştırın."
                         ]
                     )
+
+                    LicensesCard()
                 }
                 .padding(16)
             }
@@ -53,6 +55,39 @@ struct ExtensionSetupGuideView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// The dictionary's licences ask for its sources to be named.
+private struct LicensesCard: View {
+    private static let sources: [(name: String, use: String, address: String)] = [
+        ("Wiktionary · CC BY-SA 4.0", "Anlamların ve okunuşların çoğu; Kaikki.org üzerinden alındı, seçilip düzenlendi.", "https://www.wiktionary.org/"),
+        ("Tatoeba · CC BY 2.0 FR", "Anlamların sırası buradaki cümle çiftlerine göre belirlendi.", "https://tatoeba.org/"),
+        ("PDF.js · Apache 2.0", "Safari'deki PDF görüntüleyicisi.", "https://mozilla.github.io/pdf.js/")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Kaynaklar ve Lisanslar")
+                .font(.headline)
+            ForEach(Self.sources, id: \.name) { source in
+                VStack(alignment: .leading, spacing: 2) {
+                    if let url = URL(string: source.address) {
+                        Link(source.name, destination: url)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text(source.use)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text("Bazı karşılıklar bu uygulama için bir yapay zekâ asistanıyla yazıldı ve bir sözlük uzmanınca denetlenmedi.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 

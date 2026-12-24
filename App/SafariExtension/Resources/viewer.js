@@ -10,7 +10,10 @@ const MAX_ZOOM = 4;
 // Safari on iPad refuses canvases above roughly this many pixels.
 const MAX_CANVAS_PIXELS = 16_000_000;
 
-let pdf = null;
+/// The PDF being loaded or shown.
+let loading = null;
+let pageCount = 0;
+/// The pages that could be read: {page, el, number, viewport, …}.
 let pages = [];
 let zoom = 1;
 let openCount = 0;
@@ -30,7 +33,8 @@ function layout(entry) {
   entry.viewport = viewport;
   entry.el.style.width = `${viewport.width}px`;
   entry.el.style.height = `${viewport.height}px`;
-  entry.el.style.setProperty("--total-scale-factor", viewport.scale);
+  // Large drawings are measured in units bigger than a point.
+  entry.el.style.setProperty("--total-scale-factor", viewport.scale * viewport.userUnit);
 }
 
 function clear(entry) {
@@ -90,7 +94,7 @@ function currentPage() {
 }
 
 function updatePageLabel() {
-  if (pages.length) $("page-label").textContent = `${currentPage().number} / ${pages.length}`;
+  if (pages.length) $("page-label").textContent = `${currentPage().number} / ${pageCount}`;
 }
 
 function relayout() {
@@ -114,77 +118,140 @@ function setZoom(value) {
   relayout();
 }
 
-async function open(source, { url, title }) {
+/// Asks for the password of a locked PDF; `answer` takes what the reader types.
+function askPassword(answer, wrong) {
+  const form = $("password");
+  const field = form.querySelector("input");
+  showMessage(wrong ? "Şifre yanlış. Tekrar dene." : "Bu PDF şifreli. Açmak için şifresini yaz.");
+  form.hidden = false;
+  field.value = "";
+  field.focus();
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    form.hidden = true;
+    showMessage("PDF yükleniyor…");
+    answer(field.value);
+  };
+}
+
+/// Shows the PDF whose bytes `read` delivers, in place of the one shown or still loading.
+async function open(read, { url, title, startPage = 1 }) {
   const token = ++openCount;
   observer.disconnect();
   pages.forEach(clear);
   pages = [];
   pagesEl.replaceChildren();
-  pdf?.loadingTask.destroy();
-  pdf = null;
+  loading?.destroy();
+  loading = null;
   zoom = 1;
+  $("password").hidden = true;
+  $("zoom-in").hidden = $("zoom-out").hidden = true;
   $("page-label").textContent = "";
   $("title").textContent = document.title = title;
   showMessage("PDF yükleniyor…");
 
-  const loaded = await pdfjs.getDocument({
-    data: source,
+  let data;
+  try {
+    data = await read();
+  } catch (error) {
+    console.error(error);
+    if (token === openCount) {
+      showMessage("PDF indirilemedi. “Orijinali aç” ile açıp Paylaş → “Highlight ile Boya” seçeneğini kullanabilirsin.");
+    }
+    return;
+  }
+  if (token !== openCount) return;
+
+  const task = loading = pdfjs.getDocument({
+    data,
     cMapUrl: asset("pdfjs/cmaps/"),
     cMapPacked: true,
     standardFontDataUrl: asset("pdfjs/standard_fonts/"),
     wasmUrl: asset("pdfjs/wasm/")
-  }).promise;
-  const loadedPages = await Promise.all(
-    Array.from({ length: loaded.numPages }, (_, i) => loaded.getPage(i + 1))
-  );
-  if (token !== openCount) return;
+  });
+  task.onPassword = (answer, reason) => askPassword(answer, reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD);
 
-  pdf = loaded;
-  showMessage("");
-  pages = loadedPages.map((page, i) => {
+  let loaded = [];
+  try {
+    const pdf = await task.promise;
+    // A damaged page is left out; the others can still be read.
+    loaded = await Promise.allSettled(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
+  } catch (error) {
+    if (token === openCount) console.error(error);
+  }
+  if (token !== openCount) return;
+  pageCount = loaded.length;
+  pages = loaded.flatMap(({ value: page }, i) => {
+    if (!page) return [];
     const el = document.createElement("div");
     el.className = "page";
-    pagesEl.append(el);
-    return { page, el, number: i + 1, generation: 0, rendered: false, task: null };
+    return [{ page, el, number: i + 1, generation: 0, rendered: false, task: null }];
   });
+  if (!pages.length) {
+    showMessage("Bu dosya PDF olarak açılamadı. Bozuk olabilir ya da bir PDF değildir.");
+    return;
+  }
+
+  showMessage("");
+  pagesEl.append(...pages.map((entry) => entry.el));
   pages.forEach(layout);
   window.scrollTo(0, 0);
+  if (startPage > 1) (pages.find((p) => p.number >= startPage) || pages.at(-1)).el.scrollIntoView();
   window.dispatchEvent(new CustomEvent("highlight:document", { detail: { url, title } }));
   pages.forEach((entry) => observer.observe(entry.el));
   updatePageLabel();
   $("zoom-in").hidden = $("zoom-out").hidden = false;
 }
 
-async function openAddress(address) {
-  const url = new URL(address);
-  if (!/^(https?|file):$/.test(url.protocol)) throw new Error("Unsupported address");
-  const original = $("original");
-  original.href = address.replace(/#.*$/, "") + "#highlight=off";
-  original.hidden = false;
-
-  const name = decodeURIComponent(url.pathname.split("/").pop() || url.hostname);
-  $("title").textContent = name;
-  showMessage("PDF yükleniyor…");
-  const response = await fetch(address, { credentials: "include" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  await open(new Uint8Array(await response.arrayBuffer()), { url: address, title: name.replace(/\.pdf$/i, "") });
+function fileNameIn(url) {
+  const name = url.pathname.split("/").pop();
+  try {
+    return decodeURIComponent(name) || url.hostname;
+  } catch (_err) {
+    // A stray percent sign.
+    return name;
+  }
 }
 
-$("file-input").addEventListener("change", async (e) => {
+function openAddress(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch (_err) {
+    url = null;
+  }
+  if (!url || !/^(https?|file):$/.test(url.protocol)) {
+    showMessage("Bu adres bir PDF adresi değil.");
+    return;
+  }
+  // Links may name a page: "report.pdf#page=12".
+  const startPage = Number(/[#&]page=(\d+)/.exec(url.hash)?.[1]) || 1;
+  const bare = address.replace(/#.*$/, "");
+  const original = $("original");
+  original.href = bare + "#highlight=off";
+  original.hidden = false;
+
+  open(async () => {
+    const response = await fetch(bare, { credentials: "include" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  }, { url: bare, title: fileNameIn(url).replace(/\.pdf$/i, ""), startPage });
+}
+
+$("file-input").addEventListener("change", (e) => {
   const file = e.target.files[0];
-  e.target.value = "";
   if (!file) return;
   $("original").hidden = true;
-  try {
-    await open(new Uint8Array(await file.arrayBuffer()), {
-      // Not a web address: it only identifies the file, so its highlights are found again.
-      url: `highlight-file:///${encodeURIComponent(file.name)}?size=${file.size}`,
-      title: file.name.replace(/\.pdf$/i, "")
-    });
-  } catch (error) {
-    console.error(error);
-    showMessage("Bu dosya PDF olarak açılamadı.");
-  }
+  open(async () => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Emptied so that the same file can be picked again, but only once it has been read.
+    e.target.value = "";
+    return bytes;
+  }, {
+    // Not a web address: it only identifies the file, so its highlights are found again.
+    url: `highlight-file:///${encodeURIComponent(file.name)}?size=${file.size}`,
+    title: file.name.replace(/\.pdf$/i, "")
+  });
 });
 $("zoom-in").addEventListener("click", () => setZoom(zoom * 1.25));
 $("zoom-out").addEventListener("click", () => setZoom(zoom / 1.25));
@@ -201,10 +268,7 @@ window.addEventListener("resize", () => {
 
 const file = new URLSearchParams(location.search).get("file");
 if (file) {
-  openAddress(file).catch((error) => {
-    console.error(error);
-    showMessage("PDF indirilemedi. “Orijinali aç” ile açıp Paylaş → “Highlight ile Boya” seçeneğini kullanabilirsin.");
-  });
+  openAddress(file);
 } else {
   showMessage("Boyayarak okumak için sağ üstten bir PDF dosyası aç.");
 }

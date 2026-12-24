@@ -3,9 +3,9 @@ import Foundation
 
 /// Persists highlights as one JSON file per document.
 ///
-/// All file access is serialized with an `NSLock`, so the class is safe to
-/// share across tasks. Mutating calls are best effort: a disk failure does not
-/// crash the caller, and `exportCSV` is available when errors must surface.
+/// Changes are serialized between tasks with an `NSLock` and between the app and its extensions
+/// with a lock file. Mutating calls return whether the change was saved. A file that cannot be read
+/// is never overwritten, and one that cannot be understood is set aside first.
 public final class HighlightRepository: Sendable {
     public let baseDirectory: URL
     private let lock = NSLock()
@@ -66,37 +66,59 @@ public final class HighlightRepository: Sendable {
 
     // MARK: - Mutations
 
-    public func add(_ highlight: FreehandHighlight) {
-        lock.lock()
-        defer { lock.unlock() }
-
-        var highlights = load(documentID: highlight.documentID)
-        if let index = highlights.firstIndex(where: { $0.id == highlight.id }) {
-            highlights[index] = highlight
-        } else {
-            highlights.append(highlight)
+    @discardableResult
+    public func add(_ highlight: FreehandHighlight) -> Bool {
+        change(documentID: highlight.documentID) { highlights in
+            if let index = highlights.firstIndex(where: { $0.id == highlight.id }) {
+                highlights[index] = highlight
+            } else {
+                highlights.append(highlight)
+            }
         }
-        try? save(highlights, documentID: highlight.documentID)
     }
 
-    public func delete(id: UUID, documentID: String) {
-        lock.lock()
-        defer { lock.unlock() }
-
-        var highlights = load(documentID: documentID)
-        guard highlights.contains(where: { $0.id == id }) else { return }
-        highlights.removeAll { $0.id == id }
-        try? save(highlights, documentID: documentID)
+    @discardableResult
+    public func delete(id: UUID, documentID: String) -> Bool {
+        change(documentID: documentID) { $0.removeAll { $0.id == id } }
     }
 
-    public func updateColor(id: UUID, documentID: String, color: HighlightColor) {
+    @discardableResult
+    public func updateColor(id: UUID, documentID: String, color: HighlightColor) -> Bool {
+        change(documentID: documentID) { highlights in
+            guard let index = highlights.firstIndex(where: { $0.id == id }) else { return }
+            highlights[index].color = color
+        }
+    }
+
+    private func change(documentID: String, _ body: (inout [FreehandHighlight]) -> Void) -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        do {
+            try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+            return try withLockFile {
+                let stored = try read(fileURL(for: documentID))
+                var highlights = stored.highlights
+                body(&highlights)
+                guard highlights != stored.highlights else { return true }
+                if stored.isDamaged { try setAside(fileURL(for: documentID)) }
+                try save(highlights, documentID: documentID)
+                return true
+            }
+        } catch {
+            return false
+        }
+    }
 
-        var highlights = load(documentID: documentID)
-        guard let index = highlights.firstIndex(where: { $0.id == id }) else { return }
-        highlights[index].color = color
-        try? save(highlights, documentID: documentID)
+    /// Keeps the other processes out while a file is read, changed and written back.
+    private func withLockFile<T>(_ body: () throws -> T) throws -> T {
+        let descriptor = open(baseDirectory.appendingPathComponent(".lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        // Closing the file releases the lock, also when the process ends.
+        defer { close(descriptor) }
+        while flock(descriptor, LOCK_EX) != 0 {
+            guard errno == EINTR else { throw CocoaError(.fileLocking) }
+        }
+        return try body()
     }
 
     // MARK: - Export
@@ -105,7 +127,7 @@ public final class HighlightRepository: Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        let highlights = try loadThrowing(documentID: documentID)
+        let highlights = try read(fileURL(for: documentID)).highlights
             .sorted { ($0.pageIndex, $0.createdAt) < ($1.pageIndex, $1.createdAt) }
         let formatter = ISO8601DateFormatter()
 
@@ -158,45 +180,49 @@ public final class HighlightRepository: Sendable {
     }
 
     private func load(documentID: String) -> [FreehandHighlight] {
-        (try? loadThrowing(documentID: documentID)) ?? []
+        (try? read(fileURL(for: documentID)).highlights) ?? []
     }
 
     private func loadAllUnlocked() -> [FreehandHighlight] {
-        guard let files = try? FileManager.default.contentsOfDirectory(
+        let files = try? FileManager.default.contentsOfDirectory(
             at: baseDirectory,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
-        ) else {
-            return []
-        }
-
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        var all: [FreehandHighlight] = []
-        for file in files where file.pathExtension.lowercased() == "json" {
-            guard let data = try? Data(contentsOf: file),
-                  let items = try? decoder.decode([FreehandHighlight].self, from: data) else {
-                continue
-            }
-            all.append(contentsOf: items)
-        }
-        return all
+        )
+        return (files ?? [])
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .flatMap { (try? read($0).highlights) ?? [] }
     }
 
-    private func loadThrowing(documentID: String) throws -> [FreehandHighlight] {
-        let url = fileURL(for: documentID)
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+    /// An entry this version cannot decode, such as a colour added later, does not hide the others.
+    private struct Entry: Decodable {
+        let highlight: FreehandHighlight?
+
+        init(from decoder: Decoder) throws {
+            highlight = try? FreehandHighlight(from: decoder)
+        }
+    }
+
+    /// Throws when there is a file that cannot be read; the caller must not write over it then.
+    private func read(_ url: URL) throws -> (highlights: [FreehandHighlight], isDamaged: Bool) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return ([], false) }
 
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([FreehandHighlight].self, from: data)
+        guard let entries = try? decoder.decode([Entry].self, from: data) else { return ([], true) }
+        let highlights = entries.compactMap(\.highlight)
+        return (highlights, highlights.count < entries.count)
+    }
+
+    /// Keeps a copy of a file that is about to be written without what could not be decoded.
+    private func setAside(_ url: URL) throws {
+        let copy = url.deletingPathExtension()
+            .appendingPathExtension("\(UUID().uuidString.prefix(8)).damaged")
+        try FileManager.default.copyItem(at: url, to: copy)
     }
 
     private func save(_ highlights: [FreehandHighlight], documentID: String) throws {
-        try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
-
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]

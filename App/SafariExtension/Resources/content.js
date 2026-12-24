@@ -59,6 +59,8 @@
   host.id = "highlight-safari-root";
   host.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;";
   document.documentElement.appendChild(host);
+  // Read aloud, and hyphenated, as Turkish on an English page.
+  host.lang = "tr";
   const shadow = host.attachShadow({ mode: "open" });
 
   shadow.innerHTML = `
@@ -113,6 +115,7 @@
           border-color: rgba(255,255,255,0.14) !important;
         }
         .muted { color: #a1a1a6 !important; }
+        .sense-head b { color: #f5f5f7 !important; }
         .divider { background: rgba(255,255,255,0.15) !important; }
         .icon-btn { background: rgba(255,255,255,0.1) !important; color: #f5f5f7 !important; }
       }
@@ -240,7 +243,6 @@
         border: none; background: rgba(120,120,128,0.18); color: inherit;
         width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: 700;
       }
-      .meta { margin-top: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
       .meanings {
         margin-top: 8px;
         padding-top: 8px;
@@ -250,7 +252,10 @@
         font-size: 13px;
         line-height: 1.45;
       }
-      .pos-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-top: 6px; }
+      .sense + .sense { margin-top: 8px; }
+      .sense-head { font-size: 12px; }
+      .sense-head b { color: #1d1d1f; }
+      .ipa { margin-left: 4px; }
       .foot {
         margin-top: 10px;
         padding-top: 9px;
@@ -423,6 +428,8 @@
 
   canvas.addEventListener("pointermove", (e) => {
     if (!stroke || e.pointerId !== stroke.id) return;
+    // The mouse button was released where the page could not see it.
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return cancelStroke();
     const last = stroke.points[stroke.points.length - 1];
     const dx = e.clientX - last.x;
     const dy = e.clientY - last.y;
@@ -879,6 +886,13 @@
     return `left:${Math.round(left)}px;top:${Math.round(top)}px;`;
   }
 
+  /// As a Turkish dictionary names them; HighlightCore's DictionaryEntry has the same list.
+  const PARTS_OF_SPEECH = {
+    noun: "isim", verb: "fiil", adj: "sıfat", adv: "zarf", prep: "edat", pron: "zamir",
+    conj: "bağlaç", det: "belirleyici", num: "sayı", intj: "ünlem", name: "özel ad",
+    phrase: "ifade", proverb: "atasözü", particle: "ek sözcük"
+  };
+
   function renderPopoverHTML() {
     const hl = state.selected;
     if (!hl) return "";
@@ -886,28 +900,20 @@
     let bodyHTML = "";
 
     if (lk && Array.isArray(lk.entries) && lk.entries.length > 0) {
-      const ipaEntry = lk.entries.find((e) => e.ipa);
-      bodyHTML += `<div class="meta">
-        <div><strong>${escapeHTML(lk.matchedTerm)}</strong> ${lk.isPhrase ? '<span class="muted">(phrase)</span>' : ""}</div>
-        ${lk.lemmaUsed ? `<div class="muted">kök: ${escapeHTML(lk.lemmaUsed)}</div>` : ""}
-        ${ipaEntry ? `<div class="muted">/${escapeHTML(ipaEntry.ipa.replace(/^\/+|\/+$/g, ""))}/</div>` : ""}
-      </div><div class="meanings">`;
-
-      const groups = {};
-      for (const entry of lk.entries) {
-        // "saw" also lists "see": name the other word its meanings belong to.
-        const other = entry.headword && entry.headword.toLowerCase() !== lk.matchedTerm;
-        const key = (entry.pos || "meaning") + (other ? ` · ${entry.headword}` : "");
-        if (!groups[key]) groups[key] = [];
-        groups[key].push(...(entry.meanings || []));
-      }
-      for (const [pos, list] of Object.entries(groups)) {
-        bodyHTML += `<div class="pos-tag muted">${escapeHTML(pos)}</div>`;
-        for (const m of list.slice(0, 5)) {
-          bodyHTML += `<div>• ${escapeHTML(m)}</div>`;
-        }
-      }
-      bodyHTML += `</div>`;
+      // Every reading of the word, as a printed dictionary lists them.
+      const painted = hl.extractedText.trim().toLowerCase();
+      bodyHTML = `<div class="meanings">${lk.entries.map(({ pos, headword, normalized, ipa, meanings }) => {
+        const label = PARTS_OF_SPEECH[pos] ? `<i>${PARTS_OF_SPEECH[pos]}</i>` : "";
+        const word = headword.toLowerCase() === painted ? "" : `<b lang="en">${escapeHTML(headword)}</b>`;
+        const sound = ipa ? `<span class="ipa">/${escapeHTML(ipa.replace(/^[/[]+|[/\]]+$/g, ""))}/</span>` : "";
+        // "saw" is listed under "see", but the pronunciation is its own.
+        const isForm = word && normalized && normalized !== headword.toLowerCase();
+        const head = isForm || !word ? [`${label} ${sound}`, word] : [label, `${word} ${sound}`];
+        return `<div class="sense">
+          <div class="sense-head muted">${head.filter((part) => part.trim()).join(" · ")}</div>
+          <div>${escapeHTML((meanings || []).join(", "))}</div>
+        </div>`;
+      }).join("")}</div>`;
     } else {
       bodyHTML = `<div class="meanings"><div class="muted">Bu kelime çevrimdışı sözlükte bulunamadı. Vurgu Kelime Defteri'ne kaydedildi.</div></div>`;
     }
@@ -920,7 +926,7 @@
       <div class="popover" style="${computePopoverStyle(state.anchorRect)}">
         <div class="pop-head">
           <div>
-            <div class="pop-title">${escapeHTML(hl.extractedText)}</div>
+            <div class="pop-title" lang="en">${escapeHTML(hl.extractedText)}</div>
             <div class="pop-sub muted">EN → TR</div>
           </div>
           <button class="close-x" data-action="close-pop">✕</button>

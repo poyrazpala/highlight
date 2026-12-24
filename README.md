@@ -26,7 +26,8 @@ App/                      iPadOS SwiftUI app; App/project.yml is the XcodeGen sp
 App/SafariExtension/      Toolbar and PDF viewer, shared by the Safari and Chrome extensions
 ChromeExtension/          Chrome's manifest and its dictionary/storage backend
 Resources/en_tr.sqlite    Offline EN–TR SQLite dictionary bundled with the app
-tools/                    Dictionary builder (build_dict.py), seed data and tests
+tools/                    Dictionary builder (build_dict.py), its curated entries and tests
+extension-tests/          Tests of the Chrome extension's lookup and storage
 converter-service/        FastAPI + LibreOffice PPTX → PDF service, Dockerfile and tests
 ```
 
@@ -47,6 +48,12 @@ With Xcode 16+:
 swift test --package-path Packages/HighlightCore
 ```
 
+The lookup exists in Swift (Safari, the app) and JavaScript (Chrome). Both run the cases in `Tests/HighlightCoreTests/Fixtures/lookup-cases.json`; the JavaScript side needs Node 20+:
+
+```sh
+node --test extension-tests/
+```
+
 With CommandLineTools only (the Swift Testing macro plugin ships under `.../host/plugins/testing`):
 
 ```sh
@@ -58,31 +65,23 @@ DYLD_LIBRARY_PATH=/Library/Developer/CommandLineTools/usr/lib/swift/host \
 
 ### 2. Offline EN–TR dictionary
 
-Rebuild the starter database from the bundled seed (150 entries):
+`Resources/en_tr.sqlite` is ready to use. To rebuild it (about 1.1 GB of downloads, then two minutes):
 
 ```sh
-python3 tools/build_dict.py --seed tools/seed_en_tr.jsonl --output Resources/en_tr.sqlite
-```
-
-Build the full dictionary from the English Wiktionary dump (kaikki.org, ~500 MB):
-
-```sh
-curl -LO https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
-python3 tools/build_dict.py \
-  --seed tools/seed_en_tr.jsonl \
-  --kaikki kaikki.org-dictionary-English.jsonl.gz \
-  --output Resources/en_tr.sqlite
-```
-
-To reproduce the bundled dictionary, also download the [English entries from Turkish Wiktionary](https://kaikki.org/trwiktionary/%C4%B0ngilizce/index.html) and pass the JSONL file with `--turkish-wiktionary`. The builder uses their Turkish definitions for headwords missing from the first two sources.
-
-The expanded dictionary uses English and Turkish Wiktionary data extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/). Wiktionary text is available under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
-
-Run the builder tests:
-
-```sh
+tools/fetch_sources.sh        # downloads the open sources to build/sources
+python3 tools/build_dict.py   # writes Resources/en_tr.sqlite
 python3 tools/test_build_dict.py
 ```
+
+To correct a translation, edit `tools/curated_en_tr.txt`; its header explains the format.
+
+### Where the translations come from
+
+- [Wiktionary](https://www.wiktionary.org/) (English and Turkish editions), extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/), under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
+- `tools/curated_en_tr.txt`: about 5,400 lines written for this project with an AI assistant, for words the open sources lack or translate poorly. They were not taken from a published dictionary and have not been reviewed by a lexicographer.
+- [Tatoeba](https://tatoeba.org/) sentence pairs ([CC BY 2.0 FR](https://tatoeba.org/en/terms_of_use)) decide the order of the meanings; no sentences are included.
+
+The database itself is therefore available under CC BY-SA.
 
 ### 3. PPTX → PDF converter service
 

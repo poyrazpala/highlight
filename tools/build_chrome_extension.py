@@ -12,14 +12,15 @@ SAFARI = ROOT / "App" / "SafariExtension"
 
 
 def export_dictionary(database: Path, output: Path) -> int:
-    """Write {normalized: [[pos, ipa, meanings], ...]} in the order the app lists entries."""
+    """Write {normalized: [[pos, ipa, meanings, headword if it differs], ...]} in display order."""
     entries: dict[str, list] = {}
     with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
         rows = connection.execute(
-            "SELECT normalized, pos, ipa, meanings_json FROM entries ORDER BY freq_rank, id"
+            "SELECT normalized, headword, pos, ipa, meanings_json FROM entries ORDER BY freq_rank, id"
         )
-        for normalized, pos, ipa, meanings in rows:
-            entries.setdefault(normalized, []).append([pos, ipa or "", json.loads(meanings)])
+        for normalized, headword, pos, ipa, meanings in rows:
+            entry = [pos, ipa or "", json.loads(meanings)]
+            entries.setdefault(normalized, []).append(entry if headword == normalized else [*entry, headword])
     output.write_text(json.dumps(entries, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return len(entries)
 

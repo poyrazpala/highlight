@@ -25,8 +25,8 @@ A platform-neutral Swift package targeting iOS 17 and macOS 14, so all logic can
   ```
 
   with an index on `normalized`. `createDatabase(at:entries:)` builds the same schema for tests and dictionary tooling.
-- `Lemmatizer` normalizes text (punctuation trimming, hyphenated line-break repair, lowercasing) and produces ordered, unique lookup keys from Apple's `NLTagger` (`.lemma`, English) plus a small English fallback stemmer.
-- `DictionaryService` accepts any `DictionaryStoring` and resolves single words or phrases: full phrase first (`carry out`), then the lemmatized phrase, then individual words. Results report `matchedTerm`, `lemmaUsed`, `isPhrase` and the entries found.
+- `Lemmatizer` normalizes text (punctuation, ligatures, footnote marks, hyphenated line breaks, case) and undoes regular English inflection by suffix rules. Irregular forms are rows of the dictionary: `normalized` is the painted text, `headword` the word it belongs to, so "saw" has a row for *see* (gördü) and one for *saw* (testere). `tools/english.py` and `ChromeExtension/backend.js` follow the same rules, and all three run `Fixtures/lookup-cases.json`.
+- `DictionaryService` accepts any `DictionaryStoring`. It tries the whole painted text first, as a word or an expression (`carried out` → `carry out`), and otherwise lists the known words and expressions in it. Results report `matchedTerm`, `lemmaUsed`, `isPhrase` and the entries in display order.
 
 ### Highlighting
 

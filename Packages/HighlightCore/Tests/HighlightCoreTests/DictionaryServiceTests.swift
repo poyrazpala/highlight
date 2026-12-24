@@ -21,9 +21,9 @@ struct DictionaryServiceTests {
         DictionaryEntry(id: 5, headword: "algorithm", normalized: "algorithm", pos: "noun", meanings: ["a procedure"], freqRank: 40),
         DictionaryEntry(id: 6, headword: "carry", normalized: "carry", pos: "verb", meanings: ["to hold"], freqRank: 50),
         DictionaryEntry(id: 7, headword: "scholar", normalized: "scholar", pos: "noun", meanings: ["bilgin"]),
-        DictionaryEntry(id: 8, headword: "scholars", normalized: "scholars", pos: "noun", meanings: ["çoğul çekimi: scholar"]),
-        DictionaryEntry(id: 9, headword: "go", normalized: "go", pos: "verb", meanings: ["gitmek"]),
-        DictionaryEntry(id: 10, headword: "went", normalized: "went", pos: "verb", meanings: ["go fiilinin basit geçmiş zaman kipi."]),
+        DictionaryEntry(id: 8, headword: "go", normalized: "go", pos: "verb", meanings: ["gitmek"]),
+        DictionaryEntry(id: 9, headword: "go", normalized: "went", pos: "verb", meanings: ["gitti"]),
+        DictionaryEntry(id: 10, headword: "see", normalized: "saw", pos: "verb", meanings: ["gördü", "anladı"]),
         DictionaryEntry(id: 11, headword: "saw", normalized: "saw", pos: "noun", meanings: ["testere"]),
         DictionaryEntry(id: 12, headword: "see", normalized: "see", pos: "verb", meanings: ["görmek"])
     ]
@@ -85,15 +85,12 @@ struct DictionaryServiceTests {
         }
     }
 
-    @Test func inflectionNotesLeadToTheWordTheyName() throws {
+    @Test func irregularFormLeadsToItsDictionaryWord() throws {
         try withDictionary { service, _ in
-            let scholars = try #require(try service.lookup("scholars"))
-            #expect(scholars.matchedTerm == "scholar")
-            #expect(scholars.lemmaUsed == "scholar")
-            #expect(scholars.entries.map(\.meanings) == [["bilgin"]])
-
             let went = try #require(try service.lookup("went"))
-            #expect(went.entries.map(\.meanings) == [["gitmek"]])
+            #expect(went.matchedTerm == "went")
+            #expect(went.lemmaUsed == "go")
+            #expect(went.entries.map(\.meanings) == [["gitti"]])
         }
     }
 
@@ -101,15 +98,22 @@ struct DictionaryServiceTests {
         try withDictionary { service, _ in
             let saw = try #require(try service.lookup("saw"))
             #expect(saw.matchedTerm == "saw")
-            #expect(saw.entries.map(\.headword) == ["saw", "see"])
+            #expect(saw.lemmaUsed == nil)
+            #expect(saw.entries.map(\.headword) == ["see", "saw"])
+            #expect(DictionaryService.turkishSummary(for: saw) == "gördü, anladı; testere")
         }
     }
 
-    @Test func unknownCompoundFallsBackToItsLastKnownPart() throws {
+    @Test func unknownTextIsListedByItsKnownWords() throws {
         try withDictionary { service, _ in
             let compound = try #require(try service.lookup("self-analyzed"))
             #expect(compound.query == "self-analyzed")
             #expect(compound.matchedTerm == "analyze")
+
+            let several = try #require(try service.lookup("scholars went, foo carried out studies"))
+            #expect(several.entries.map(\.normalized) == ["scholar", "went", "carry out", "study"])
+            #expect(several.isPhrase == false)
+            #expect(DictionaryService.turkishSummary(for: several) == "bilgin; gitti; to perform; to learn")
             #expect(try service.lookup("foo-bar") == nil)
         }
     }
@@ -125,7 +129,7 @@ struct DictionaryServiceTests {
             let inflectedLookup = try service.lookup("carried out")
             let inflected = try #require(inflectedLookup)
             #expect(inflected.matchedTerm == "carry out")
-            #expect(inflected.lemmaUsed == "carry")
+            #expect(inflected.lemmaUsed == "carry out")
             #expect(inflected.isPhrase)
         }
     }

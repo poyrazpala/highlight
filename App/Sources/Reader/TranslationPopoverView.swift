@@ -11,31 +11,14 @@ struct TranslationPopoverView: View {
     var onDelete: () -> Void
     var onClose: () -> Void
 
-    private var ipa: String? {
-        lookupResult?.entries.compactMap(\.ipa).first
-    }
-
-    private var posGroups: [POSGroup] {
-        guard let entries = lookupResult?.entries, !entries.isEmpty else { return [] }
-
-        return Dictionary(grouping: entries, by: { $0.pos })
-            .map { POSGroup(pos: $0.key, entries: $0.value.sorted { $0.id < $1.id }) }
-            .sorted { lhs, rhs in
-                let left = Self.posOrder(lhs.pos)
-                let right = Self.posOrder(rhs.pos)
-                if left == right { return lhs.pos < rhs.pos }
-                return left < right
-            }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
 
-            if let lookupResult = lookupResult, !lookupResult.entries.isEmpty {
-                meta(for: lookupResult)
-                Divider()
-                meanings
+            Divider()
+
+            if let entries = lookupResult?.entries, !entries.isEmpty {
+                meanings(of: entries)
             } else {
                 emptyState
             }
@@ -79,62 +62,42 @@ struct TranslationPopoverView: View {
         }
     }
 
-    private func meta(for result: DictionaryLookupResult) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(result.matchedTerm)
-                    .font(.subheadline.weight(.medium))
-
-                if result.isPhrase {
-                    Text("phrase")
-                        .font(.caption2)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
-                }
-            }
-
-            if let lemma = result.lemmaUsed {
-                Text("kök: \(lemma)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let ipa {
-                Text("/\(ipa.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var meanings: some View {
+    /// Every reading of the word, as a printed dictionary lists them.
+    private func meanings(of entries: [DictionaryEntry]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(posGroups) { group in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(posLabel(group.pos).uppercased())
-                            .font(.caption2.weight(.bold))
-                            .tracking(0.6)
-                            .foregroundStyle(.secondary)
-
-                        ForEach(group.entries) { entry in
-                            ForEach(entry.meanings.indices, id: \.self) { index in
-                                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                    Text("•")
-                                        .foregroundStyle(.secondary)
-                                    Text(entry.meanings[index])
-                                        .font(.subheadline)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
+                ForEach(entries) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        heading(of: entry)
+                        Text(entry.meanings.joined(separator: ", "))
+                            .font(.subheadline)
+                            .environment(\.locale, Locale(identifier: "tr"))
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: 200)
+    }
+
+    /// "isim /sɔː/" for the painted word itself, "fiil /sɔː/ · see" for a form of another word.
+    private func heading(of entry: DictionaryEntry) -> some View {
+        let painted = highlight.extractedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = Text(entry.turkishPartOfSpeech ?? "").italic()
+        let sound = Text(entry.ipa.map { " /\($0.trimmingCharacters(in: CharacterSet(charactersIn: "/[]")))/" } ?? "")
+        let word = Text(entry.headword).fontWeight(.semibold).foregroundStyle(.primary)
+
+        let line: Text
+        if entry.headword.caseInsensitiveCompare(painted) == .orderedSame {
+            line = label + sound
+        } else if entry.headword.lowercased() == entry.normalized {
+            line = label + Text(" · ") + word + sound
+        } else {
+            line = label + sound + Text(" · ") + word
+        }
+        return line.font(.caption).foregroundStyle(.secondary)
     }
 
     private var emptyState: some View {
@@ -182,41 +145,6 @@ struct TranslationPopoverView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityLabel("Vurguyu sil")
-        }
-    }
-
-    // MARK: - Helpers
-
-    private struct POSGroup: Identifiable {
-        let pos: String
-        let entries: [DictionaryEntry]
-        var id: String { pos }
-    }
-
-    private static func posOrder(_ pos: String) -> Int {
-        switch pos.lowercased() {
-        case "noun", "n": return 0
-        case "verb", "v": return 1
-        case "adjective", "adj": return 2
-        case "adverb", "adv": return 3
-        case "preposition", "prep": return 4
-        case "pronoun", "pron": return 5
-        case "conjunction", "conj": return 6
-        case "phrase": return 7
-        default: return 8
-        }
-    }
-
-    private func posLabel(_ pos: String) -> String {
-        switch pos.lowercased() {
-        case "n": return "noun"
-        case "v": return "verb"
-        case "adj": return "adjective"
-        case "adv": return "adverb"
-        case "prep": return "preposition"
-        case "pron": return "pronoun"
-        case "conj": return "conjunction"
-        default: return pos
         }
     }
 }

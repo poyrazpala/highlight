@@ -1,41 +1,10 @@
 // Dictionary lookups and highlight storage for Chrome. Mirrors SafariWebExtensionHandler and
-// HighlightCore's Lemmatizer/DictionaryService, which do this in Swift for Safari.
+// HighlightCore's Lemmatizer/DictionaryService, which do this in Swift for Safari; both sides run
+// the cases in Packages/HighlightCore/Tests/HighlightCoreTests/Fixtures/lookup-cases.json.
 (() => {
-  // Chrome has no lemmatizer; these cover the irregular forms the suffix rules cannot.
-  const IRREGULAR = {
-    be: "am are is was were been being", have: "has had having", do: "does did done",
-    go: "goes went gone", say: "said", make: "made", take: "took taken", come: "came",
-    see: "saw seen", know: "knew known", get: "got gotten", give: "gave given",
-    find: "found", think: "thought", tell: "told", become: "became", leave: "left",
-    feel: "felt", put: "putting", bring: "brought", begin: "began begun", keep: "kept",
-    hold: "held", write: "wrote written", stand: "stood", hear: "heard", mean: "meant",
-    meet: "met", run: "ran", pay: "paid", sit: "sat", speak: "spoke spoken", lie: "lay lain",
-    lead: "led", grow: "grew grown", lose: "lost", fall: "fell fallen", send: "sent",
-    build: "built", understand: "understood", draw: "drew drawn", break: "broke broken",
-    spend: "spent", rise: "rose risen", drive: "drove driven", buy: "bought", wear: "wore worn",
-    choose: "chose chosen", seek: "sought", throw: "threw thrown", catch: "caught",
-    deal: "dealt", win: "won", forget: "forgot forgotten", sell: "sold", fight: "fought",
-    teach: "taught", eat: "ate eaten", sing: "sang sung", strike: "struck stricken",
-    hang: "hung", shake: "shook shaken", ride: "rode ridden", feed: "fed", shoot: "shot",
-    drink: "drank drunk", hide: "hid hidden", fly: "flew flown", sleep: "slept",
-    steal: "stole stolen", swim: "swam swum", bind: "bound", bear: "bore borne born",
-    blow: "blew blown", freeze: "froze frozen", bite: "bit bitten", wake: "woke woken",
-    tear: "tore torn", swear: "swore sworn", bend: "bent", lend: "lent", light: "lit",
-    dig: "dug", stick: "stuck", spin: "spun", swing: "swung", sweep: "swept", weep: "wept",
-    creep: "crept", flee: "fled", breed: "bred", bleed: "bled", slide: "slid", shine: "shone",
-    undergo: "underwent undergone", overcome: "overcame", arise: "arose arisen",
-    withdraw: "withdrew withdrawn", forgive: "forgave forgiven", undertake: "undertook undertaken",
-    child: "children", person: "people", man: "men", woman: "women", foot: "feet",
-    tooth: "teeth", mouse: "mice", goose: "geese", life: "lives", wife: "wives", leaf: "leaves",
-    half: "halves", knife: "knives", wolf: "wolves", shelf: "shelves", thief: "thieves",
-    analysis: "analyses", basis: "bases", crisis: "crises", hypothesis: "hypotheses",
-    phenomenon: "phenomena", criterion: "criteria", good: "better best", bad: "worse worst",
-    far: "farther farthest further furthest"
-  };
-  const lemmaOf = new Map();
-  for (const [lemma, forms] of Object.entries(IRREGULAR)) {
-    for (const form of forms.split(" ")) lemmaOf.set(form, lemma);
-  }
+  // A longer list would make a card nobody reads.
+  const MAX_LISTED_WORDS = 8;
+  const MAX_PHRASE_LENGTH = 5;
 
   let dictionary = null;
   function loadDictionary() {
@@ -49,119 +18,167 @@
     return dictionary;
   }
 
-  function normalize(raw) {
+  /// The key text is looked up by: one case, one kind of apostrophe, hyphen and space, no
+  /// punctuation around it. `lineBreakHyphen` replaces a hyphen at the end of a line.
+  function normalize(raw, lineBreakHyphen = "") {
     return raw
-      .replace(/-\s*\n\s*/g, "")
+      // Footnote marks, which NFKC would turn into ordinary digits.
+      .replace(/[\u00B9\u00B2\u00B3\u2070-\u2079]+/g, "")
+      // Soft hyphens and zero-width characters.
+      .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]+/g, "")
+      // Ligatures: "ﬁ" -> "fi".
+      .normalize("NFKC")
+      .replace(/[\u2018\u2019\u02BC\u0060\u00B4]/g, "'")
+      .replace(/[\u2010-\u2013]/g, "-")
+      .replace(/[\u2014\u2015]/g, " ")
+      .replace(/-[^\S\n]*\n\s*/g, lineBreakHyphen)
       .replace(/\s+/g, " ")
-      .replace(/\u2019/g, "'")
-      .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, "")
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
       .toLowerCase();
   }
 
-  function suffixKeys(word) {
+  /// Words `word` may be a regular inflection of, most likely first: "studies" -> study, studie.
+  /// Irregular forms ("saw", "children") have rows of their own in the dictionary.
+  function regularBases(word) {
     const cut = (suffix) =>
       word.endsWith(suffix) && word.length > suffix.length + 1 ? word.slice(0, -suffix.length) : null;
     // "stopped" -> "stop", "running" -> "run"
-    const undouble = (stem) => (/([b-df-hj-np-tv-z])\1$/.test(stem) ? [stem.slice(0, -1)] : []);
+    const withE = (stem) =>
+      [stem, stem + "e", ...(/([b-df-hj-np-tv-z])\1$/.test(stem) ? [stem.slice(0, -1)] : [])];
     let stem;
     if ((stem = cut("'s"))) return [stem];
     if ((stem = cut("ies"))) return [stem + "y", stem + "ie"];
     if ((stem = cut("ied"))) return [stem + "y", stem + "ie"];
     if ((stem = cut("es"))) return [stem + "e", stem];
     if (!word.endsWith("ss") && (stem = cut("s"))) return [stem];
-    if ((stem = cut("ing"))) return [stem, stem + "e", ...undouble(stem)];
-    if ((stem = cut("ed"))) return [stem, stem + "e", ...undouble(stem)];
+    if ((stem = cut("ing"))) return withE(stem);
+    if ((stem = cut("ed"))) return withE(stem);
     if ((stem = cut("iest"))) return [stem + "y"];
     if ((stem = cut("ier"))) return [stem + "y"];
-    if ((stem = cut("est"))) return [stem, stem + "e", ...undouble(stem)];
-    if ((stem = cut("er"))) return [stem, stem + "e", ...undouble(stem)];
+    if ((stem = cut("est"))) return withE(stem);
+    if ((stem = cut("er"))) return withE(stem);
     if ((stem = cut("ily"))) return [stem + "y"];
     if ((stem = cut("ly"))) return [stem, stem + "le"];
     return [];
   }
 
-  function candidateKeys(word) {
-    const keys = [word];
-    if (lemmaOf.has(word)) keys.push(lemmaOf.get(word));
-    keys.push(...suffixKeys(word));
-    return [...new Set(keys)];
-  }
-
-  // The word an inflection note refers to: "çoğul çekimi: scholar", "go fiilinin … kipi."
-  function inflectionBase(meaning) {
-    const match = /^[^:]*çekimi: (.+)$/.exec(meaning) ||
-      /^(?:to )?([a-z][a-z' -]*?)(?: \([^)]*\))? (?:fiilinin|eyleminin) .*(?:kipi|hali|hâli|çekimi)\.?(?: \(.*\))?$/.exec(meaning);
-    return match ? match[1].toLowerCase() : null;
-  }
-
-  function translations(dict, key) {
-    return (dict.get(key) || [])
-      .map(([pos, ipa, meanings]) => ({
-        headword: key, pos, ipa, meanings: meanings.filter((m) => !inflectionBase(m))
-      }))
-      .filter((entry) => entry.meanings.length > 0);
-  }
-
-  /// Looks up `term`, following entries that only name an inflection to the word itself.
-  function resolve(dict, term) {
-    const entries = translations(dict, term);
-    if (entries.length) return { term, entries };
-    for (const base of (dict.get(term) || []).flatMap(([, , meanings]) => meanings).map(inflectionBase)) {
-      if (!base || base === term) continue;
-      const baseEntries = translations(dict, base);
-      if (baseEntries.length) return { term: base, entries: baseEntries };
+  function find(dict, keys) {
+    for (const key of keys) {
+      const rows = dict.get(key);
+      if (rows) {
+        return rows.map(([pos, ipa, meanings, headword]) =>
+          ({ headword: headword || key, normalized: key, pos, ipa, meanings }));
+      }
     }
     return null;
   }
 
-  function lookupWord(dict, word, query) {
-    for (const key of candidateKeys(word)) {
-      const match = resolve(dict, key);
-      if (!match) continue;
-      // "saw" is a tool, but in a sentence it is usually "see": show both.
-      const base = match.term === word && lemmaOf.get(word);
-      return {
-        query,
-        matchedTerm: match.term,
-        lemmaUsed: match.term === word ? "" : match.term,
-        isPhrase: false,
-        entries: base ? [...match.entries, ...translations(dict, base)] : match.entries
-      };
+  /// "gave" -> "give" by the dictionary's own rows, "carried" -> "carry" by rule.
+  function basesOf(dict, word) {
+    const headwords = (find(dict, [word]) || []).map((entry) => normalize(entry.headword));
+    return [...new Set([...headwords, ...regularBases(word)])].filter((base) => base !== word);
+  }
+
+  /// The entries of one word or expression, as it stands or with its inflection undone.
+  function entriesFor(dict, words) {
+    if (words.length === 0) return null;
+    const text = words.join(" ");
+    const exact = find(dict, [text]);
+    if (exact) return exact;
+    if (words.length === 1) {
+      // "co-operate" is listed as "cooperate", "problem-solving" as "problem solving".
+      const spellings = text.includes("-") ? [text.replaceAll("-", ""), text.replaceAll("-", " ")] : [];
+      // "naïve" is listed as "naive".
+      const unaccented = text.normalize("NFD").replace(/\p{Mn}/gu, "");
+      if (unaccented !== text) spellings.push(unaccented);
+      return find(dict, [...spellings, ...regularBases(text)]);
     }
-    // "AI-generated" is no headword; English compounds carry their meaning in the last part.
-    const parts = word.split("-").filter(Boolean);
-    if (parts.length < 2) return null;
-    for (const part of parts.reverse()) {
-      const hit = lookupWord(dict, part, query);
-      if (hit) return hit;
+    const front = words.slice(0, -1).join(" ");
+    const rest = words.slice(1).join(" ");
+    return find(dict, [words.join("-")]) ||
+      find(dict, basesOf(dict, words[0]).map((base) => `${base} ${rest}`)) ||
+      find(dict, basesOf(dict, words[words.length - 1]).map((base) => `${front} ${base}`));
+  }
+
+  /// The entries of each word, taking known expressions ("give up") together.
+  function listWords(dict, words) {
+    const listed = [];
+    const seen = new Set();
+    const add = (entries) => {
+      if (seen.has(entries[0].normalized)) return;
+      seen.add(entries[0].normalized);
+      listed.push(entries);
+    };
+
+    let index = 0;
+    while (index < words.length && listed.length < MAX_LISTED_WORDS) {
+      let length = Math.min(MAX_PHRASE_LENGTH, words.length - index);
+      for (; length > 0; length--) {
+        const entries = entriesFor(dict, words.slice(index, index + length));
+        if (entries) {
+          add(entries);
+          break;
+        }
+      }
+      if (length === 0) {
+        // "AI-generated", "and/or", "hypothesis[12]": look at the parts.
+        for (const part of words[index].split(/[^\p{L}']+/u)) {
+          const entries = part.length > 1 && entriesFor(dict, [part]);
+          if (entries) add(entries);
+        }
+      }
+      index += Math.max(length, 1);
     }
-    return null;
+    const withoutArticles = listed.filter(([entry]) => !["a", "an", "the"].includes(entry.normalized));
+    return (withoutArticles.length ? withoutArticles : listed).slice(0, MAX_LISTED_WORDS);
   }
 
   async function lookup(rawText) {
     const dict = await loadDictionary();
-    const words = normalize(rawText).split(" ").filter(Boolean);
-    if (words.length === 0) return null;
-    if (words.length === 1) return lookupWord(dict, words[0], rawText);
+    const joined = normalize(rawText);
+    const hyphenated = normalize(rawText, "-");
 
-    const [first, ...rest] = words;
-    for (const key of candidateKeys(first)) {
-      const phrase = [key, ...rest].join(" ");
-      const match = resolve(dict, phrase);
-      if (!match) continue;
+    const result = (text, listed, isPhrase) => {
+      const single = listed.length === 1;
+      const entries = single ? listed[0] : listed.flatMap((each) => each.slice(0, 2));
+      const isHeadword = entries.some((entry) => normalize(entry.headword) === text);
       return {
         query: rawText,
-        matchedTerm: match.term,
-        lemmaUsed: key !== first ? key : match.term !== phrase ? match.term : "",
-        isPhrase: true,
-        entries: match.entries
+        matchedTerm: single ? entries[0].normalized : text,
+        lemmaUsed: single && !isHeadword ? normalize(entries[0].headword) : "",
+        isPhrase,
+        entries
       };
+    };
+
+    // One word or one expression: "went", "carried out".
+    for (const text of new Set([joined, hyphenated])) {
+      const words = text.split(" ").filter(Boolean);
+      const entries = entriesFor(dict, words);
+      if (entries) return result(text, [entries], words.length > 1);
     }
-    for (const word of words) {
-      const hit = lookupWord(dict, word, rawText);
-      if (hit) return hit;
+    // Anything else is listed word by word.
+    const listed = listWords(dict, hyphenated.split(" ").filter(Boolean));
+    return listed.length ? result(hyphenated, listed, false) : null;
+  }
+
+  /// Short Turkish label stored with a highlight: "gördü, anladı; testere".
+  function turkishSummary(found) {
+    if (!found) return "";
+    const [first, ...others] = found.entries;
+    if (new Set(found.entries.map((entry) => entry.normalized)).size > 1) {
+      // Several words: the first translation of each.
+      const seen = new Set();
+      return found.entries
+        .filter((entry) => !seen.has(entry.normalized) && seen.add(entry.normalized))
+        .map((entry) => entry.meanings[0])
+        .join("; ");
     }
-    return null;
+    const parts = [first.meanings.slice(0, 2).join(", ")];
+    for (const { meanings: [meaning] } of others) {
+      if (parts.length < 3 && !parts.includes(meaning) && !first.meanings.includes(meaning)) parts.push(meaning);
+    }
+    return parts.join("; ");
   }
 
   function documentIDFor(address) {
@@ -201,7 +218,7 @@
           documentID: documentIDFor(message.url || ""),
           extractedText: text,
           lookupTerm: found ? found.matchedTerm : "",
-          turkishSummary: found ? found.entries[0].meanings.slice(0, 2).join(", ") : "",
+          turkishSummary: turkishSummary(found),
           color: message.color || "yellow",
           sourceTitle: message.title || message.url || "",
           sourceURL: message.url || "",

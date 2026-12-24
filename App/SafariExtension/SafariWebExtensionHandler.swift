@@ -136,6 +136,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             [
                 "id": entry.id,
                 "headword": entry.headword,
+                "normalized": entry.normalized,
                 "pos": entry.pos,
                 "ipa": entry.ipa ?? "",
                 "meanings": entry.meanings,

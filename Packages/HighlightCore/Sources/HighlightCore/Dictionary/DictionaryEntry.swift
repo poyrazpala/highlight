@@ -32,6 +32,29 @@ public struct DictionaryEntry: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+extension DictionaryEntry {
+    /// The part of speech as a Turkish dictionary names it; `content.js` has the same list.
+    public var turkishPartOfSpeech: String? {
+        switch pos {
+        case "noun": "isim"
+        case "verb": "fiil"
+        case "adj": "sıfat"
+        case "adv": "zarf"
+        case "prep": "edat"
+        case "pron": "zamir"
+        case "conj": "bağlaç"
+        case "det": "belirleyici"
+        case "num": "sayı"
+        case "intj": "ünlem"
+        case "name": "özel ad"
+        case "phrase": "ifade"
+        case "proverb": "atasözü"
+        case "particle": "ek sözcük"
+        default: nil
+        }
+    }
+}
+
 /// The outcome of resolving arbitrary text against the dictionary.
 public struct DictionaryLookupResult: Codable, Equatable, Sendable {
     /// The text as supplied by the caller.

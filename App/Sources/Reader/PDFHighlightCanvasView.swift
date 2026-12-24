@@ -444,7 +444,9 @@ final class PDFHighlightContainerView: UIView, UIGestureRecognizerDelegate {
             }
         }
 
-        let phrase = StrokeWordExtractor.extractPhrase(from: hits)
+        let phrase = StrokeWordExtractor.extractPhrase(
+            from: StrokeWordExtractor.coveredHits(hits, samples: samples, step: 4.5)
+        )
         let pageIndex = document.index(for: page)
         let anchor = anchorRect(for: points)
         onCompleteStroke?(pageIndex, stroke, phrase, anchor)

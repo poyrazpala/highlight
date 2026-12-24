@@ -19,7 +19,13 @@ struct DictionaryServiceTests {
         DictionaryEntry(id: 3, headword: "run", normalized: "run", pos: "verb", meanings: ["to move quickly"], freqRank: 5),
         DictionaryEntry(id: 4, headword: "carry out", normalized: "carry out", pos: "phrase", meanings: ["to perform"], freqRank: 30),
         DictionaryEntry(id: 5, headword: "algorithm", normalized: "algorithm", pos: "noun", meanings: ["a procedure"], freqRank: 40),
-        DictionaryEntry(id: 6, headword: "carry", normalized: "carry", pos: "verb", meanings: ["to hold"], freqRank: 50)
+        DictionaryEntry(id: 6, headword: "carry", normalized: "carry", pos: "verb", meanings: ["to hold"], freqRank: 50),
+        DictionaryEntry(id: 7, headword: "scholar", normalized: "scholar", pos: "noun", meanings: ["bilgin"]),
+        DictionaryEntry(id: 8, headword: "scholars", normalized: "scholars", pos: "noun", meanings: ["çoğul çekimi: scholar"]),
+        DictionaryEntry(id: 9, headword: "go", normalized: "go", pos: "verb", meanings: ["gitmek"]),
+        DictionaryEntry(id: 10, headword: "went", normalized: "went", pos: "verb", meanings: ["go fiilinin basit geçmiş zaman kipi."]),
+        DictionaryEntry(id: 11, headword: "saw", normalized: "saw", pos: "noun", meanings: ["testere"]),
+        DictionaryEntry(id: 12, headword: "see", normalized: "see", pos: "verb", meanings: ["görmek"])
     ]
 
     /// Creates a fresh SQLite dictionary in a temp directory and cleans it up afterwards.
@@ -76,6 +82,35 @@ struct DictionaryServiceTests {
             let running = try #require(runningLookup)
             #expect(running.matchedTerm == "run")
             #expect(running.lemmaUsed == "run")
+        }
+    }
+
+    @Test func inflectionNotesLeadToTheWordTheyName() throws {
+        try withDictionary { service, _ in
+            let scholars = try #require(try service.lookup("scholars"))
+            #expect(scholars.matchedTerm == "scholar")
+            #expect(scholars.lemmaUsed == "scholar")
+            #expect(scholars.entries.map(\.meanings) == [["bilgin"]])
+
+            let went = try #require(try service.lookup("went"))
+            #expect(went.entries.map(\.meanings) == [["gitmek"]])
+        }
+    }
+
+    @Test func irregularPastIsShownBesideItsLookalike() throws {
+        try withDictionary { service, _ in
+            let saw = try #require(try service.lookup("saw"))
+            #expect(saw.matchedTerm == "saw")
+            #expect(saw.entries.map(\.headword) == ["saw", "see"])
+        }
+    }
+
+    @Test func unknownCompoundFallsBackToItsLastKnownPart() throws {
+        try withDictionary { service, _ in
+            let compound = try #require(try service.lookup("self-analyzed"))
+            #expect(compound.query == "self-analyzed")
+            #expect(compound.matchedTerm == "analyze")
+            #expect(try service.lookup("foo-bar") == nil)
         }
     }
 

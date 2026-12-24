@@ -31,14 +31,13 @@ public final class DictionaryService: Sendable {
         let phrase = words.joined(separator: " ")
 
         // 1. The full normalized phrase, e.g. "carry out".
-        let phraseEntries = try store.lookup(normalizedTerm: phrase)
-        if !phraseEntries.isEmpty {
+        if let match = try resolve(phrase) {
             return DictionaryLookupResult(
                 query: query,
-                matchedTerm: phrase,
-                lemmaUsed: nil,
+                matchedTerm: match.term,
+                lemmaUsed: match.term == phrase ? nil : match.term,
                 isPhrase: true,
-                entries: phraseEntries
+                entries: match.entries
             )
         }
 
@@ -47,14 +46,13 @@ public final class DictionaryService: Sendable {
             let rest = words.dropFirst().joined(separator: " ")
             for key in lemmatizer.candidateKeys(for: first).dropFirst() where key != first {
                 let candidate = rest.isEmpty ? key : "\(key) \(rest)"
-                let entries = try store.lookup(normalizedTerm: candidate)
-                if !entries.isEmpty {
+                if let match = try resolve(candidate) {
                     return DictionaryLookupResult(
                         query: query,
-                        matchedTerm: candidate,
+                        matchedTerm: match.term,
                         lemmaUsed: key,
                         isPhrase: true,
-                        entries: entries
+                        entries: match.entries
                     )
                 }
             }
@@ -71,16 +69,78 @@ public final class DictionaryService: Sendable {
 
     private func lookupWord(_ word: String, query: String) throws -> DictionaryLookupResult? {
         for key in lemmatizer.candidateKeys(for: word) {
-            let entries = try store.lookup(normalizedTerm: key)
-            if !entries.isEmpty {
-                return DictionaryLookupResult(
-                    query: query,
-                    matchedTerm: key,
-                    lemmaUsed: key == word ? nil : key,
-                    isPhrase: false,
-                    entries: entries
-                )
+            guard let match = try resolve(key) else { continue }
+            var entries = match.entries
+            // "saw" is a tool, but in a sentence it is usually "see": show both.
+            if match.term == word,
+               let base = lemmatizer.irregularBase(for: word),
+               let baseMatch = try resolve(base) {
+                entries += baseMatch.entries
             }
+            return DictionaryLookupResult(
+                query: query,
+                matchedTerm: match.term,
+                lemmaUsed: match.term == word ? nil : match.term,
+                isPhrase: false,
+                entries: entries
+            )
+        }
+
+        // "AI-generated" is no headword; English compounds carry their meaning in the last part.
+        let parts = word.split(separator: "-").map(String.init)
+        guard parts.count > 1 else { return nil }
+        for part in parts.reversed() {
+            if let result = try lookupWord(part, query: query) { return result }
+        }
+        return nil
+    }
+
+    // MARK: - Inflection notes
+
+    /// Looks up `term`, following entries that only name an inflection ("çoğul çekimi: scholar")
+    /// to the word they point at, since such a note is not a translation.
+    private func resolve(_ term: String) throws -> (term: String, entries: [DictionaryEntry])? {
+        let entries = try store.lookup(normalizedTerm: term)
+        let translations = Self.translations(in: entries)
+        if !translations.isEmpty { return (term, translations) }
+
+        for base in entries.flatMap(\.meanings).compactMap(Self.inflectionBase(in:)) where base != term {
+            let baseEntries = Self.translations(in: try store.lookup(normalizedTerm: base))
+            if !baseEntries.isEmpty { return (base, baseEntries) }
+        }
+        return nil
+    }
+
+    private static func translations(in entries: [DictionaryEntry]) -> [DictionaryEntry] {
+        entries.compactMap { entry in
+            let meanings = entry.meanings.filter { inflectionBase(in: $0) == nil }
+            guard !meanings.isEmpty else { return nil }
+            return DictionaryEntry(
+                id: entry.id,
+                headword: entry.headword,
+                normalized: entry.normalized,
+                pos: entry.pos,
+                ipa: entry.ipa,
+                meanings: meanings,
+                examples: entry.examples,
+                freqRank: entry.freqRank
+            )
+        }
+    }
+
+    /// The word an inflection note refers to, or `nil` for an ordinary translation.
+    static func inflectionBase(in meaning: String) -> String? {
+        let patterns = [
+            // "çoğul çekimi: scholar"
+            "^[^:]*çekimi: (.+)$",
+            // "go fiilinin basit geçmiş zaman kipi.", "to die fiilinin geniş zaman ... hâli."
+            "^(?:to )?([a-z][a-z' -]*?)(?: \\([^)]*\\))? (?:fiilinin|eyleminin) .*(?:kipi|hali|hâli|çekimi)\\.?(?: \\(.*\\))?$"
+        ]
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: meaning, range: NSRange(meaning.startIndex..., in: meaning)),
+                  let range = Range(match.range(at: 1), in: meaning) else { continue }
+            return meaning[range].lowercased()
         }
         return nil
     }

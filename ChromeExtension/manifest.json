@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Highlight",
+  "description": "Web sayfalarında ve PDF'lerde kalemle boyadığın kelimenin Türkçesini gösterir. Çevrimdışı çalışır.",
+  "version": "1.2",
+  "minimum_chrome_version": "123",
+  "permissions": ["storage", "unlimitedStorage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "chrome-background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Highlight" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

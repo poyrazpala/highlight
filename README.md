@@ -2,7 +2,8 @@
 
 Highlight is an iOS & iPadOS English–Turkish study companion built around a **floating edge highlighter toolbar**—paint over words directly where you already read without manually importing files:
 
-- **Safari Web Extension (`HighlightSafariExtension`):** Injects an edge-docked floating highlighter toolbar and freehand `<canvas>` brush onto any web article in Safari. Paint over a word or phrase with a finger or Apple Pencil to look it up in the offline EN–TR dictionary and save it to your vocabulary list.
+- **Safari Web Extension (`HighlightSafariExtension`):** Injects an edge-docked floating highlighter toolbar and freehand `<canvas>` brush onto any web article in Safari. Paint over a word or phrase with a finger or Apple Pencil to look it up in the offline EN–TR dictionary and save it to your vocabulary list. PDF links open in the extension's own viewer, because Safari does not let extensions draw over its built-in one.
+- **Chrome Extension:** The same toolbar and PDF viewer for Chrome on a computer, with the dictionary bundled in.
 - **System-Wide Action Extension (`HighlightActionExtension` — *"Highlight ile Boya"*):** Opens over any PDF, article URL, or selected text from the iOS/iPadOS Share Sheet (Files, Books, Chrome, Mail, WhatsApp) with the same floating side toolbar and freehand highlighter layer—no library import needed.
 - **Universal iPhone & iPad App (`Highlight`):** Collects all words painted across Safari and PDF overlays via the shared App Group (`group.com.poyrazpala.highlight`) for search, flashcard review, CSV export, and optional in-place PDF reading.
 
@@ -22,6 +23,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for design details.
 ```
 Packages/HighlightCore/   Swift package with shared logic and Swift Testing coverage
 App/                      iPadOS SwiftUI app; App/project.yml is the XcodeGen spec
+App/SafariExtension/      Toolbar and PDF viewer, shared by the Safari and Chrome extensions
+ChromeExtension/          Chrome's manifest and its dictionary/storage backend
 Resources/en_tr.sqlite    Offline EN–TR SQLite dictionary bundled with the app
 tools/                    Dictionary builder (build_dict.py), seed data and tests
 converter-service/        FastAPI + LibreOffice PPTX → PDF service, Dockerfile and tests
@@ -122,9 +125,18 @@ Select an iPad device or Simulator destination and run the `Highlight` scheme. I
 
 - **Apple Pencil** draws highlighter strokes directly; a finger pans and zooms the PDF (and taps existing highlights).
 - The **Parmakla Boyama** toolbar toggle enables finger drawing as well.
+- In Safari, choose **Kalem** on the toolbar to paint. Two fingers scroll the page meanwhile; once an Apple Pencil has painted, one finger scrolls too.
 - **Import Web Article** accepts an http(s) URL, extracts the readable article and saves it to the library as a PDF.
 
 The app expects the converter at `http://localhost:8080` by default; change it in the library's converter settings when running on a physical iPad.
+
+### 5. Chrome extension
+
+```sh
+python3 tools/build_chrome_extension.py
+```
+
+Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select `build/chrome-extension`. To paint PDFs stored on your computer, also turn on **Allow access to file URLs** in the extension's details.
 
 ## Status
 

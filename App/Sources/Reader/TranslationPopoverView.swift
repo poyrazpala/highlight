@@ -101,7 +101,7 @@ struct TranslationPopoverView: View {
             }
 
             if let ipa {
-                Text("/\(ipa)/")
+                Text("/\(ipa.trimmingCharacters(in: CharacterSet(charactersIn: "/")))/")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
             }

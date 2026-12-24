@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Highlight PDF</title>
+  <link rel="stylesheet" href="viewer.css" />
+</head>
+<body>
+  <header>
+    <span id="title">Highlight PDF</span>
+    <span id="page-label"></span>
+    <button id="zoom-out" type="button" aria-label="Uzaklaştır" hidden>−</button>
+    <button id="zoom-in" type="button" aria-label="Yakınlaştır" hidden>+</button>
+    <a id="original" hidden>Orijinali aç</a>
+    <label class="file-button">Dosya aç
+      <input id="file-input" type="file" accept="application/pdf,.pdf" />
+    </label>
+  </header>
+  <p id="message" role="status"></p>
+  <main id="pages"></main>
+  <script src="content.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

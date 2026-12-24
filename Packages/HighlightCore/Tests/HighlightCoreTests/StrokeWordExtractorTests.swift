@@ -48,6 +48,27 @@ struct StrokeWordExtractorTests {
         #expect(StrokeWordExtractor.extractPhrase(from: []) == nil)
     }
 
+    @Test func coveredHitsDropsNeighboursTouchedByOvershoot() {
+        let hits = [
+            WordHit(word: "the", rect: HighlightRect(x: 0, y: 0, width: 20, height: 10)),
+            WordHit(word: "ancient", rect: HighlightRect(x: 25, y: 0, width: 50, height: 10)),
+            WordHit(word: "city", rect: HighlightRect(x: 80, y: 0, width: 25, height: 10))
+        ]
+        func words(from startX: Double, to endX: Double) -> [String] {
+            let samples = StrokeWordExtractor.sampleCenterline(
+                points: [StrokePoint(x: startX, y: 5), StrokePoint(x: endX, y: 5)],
+                step: 2
+            )
+            return StrokeWordExtractor.coveredHits(hits, samples: samples, step: 2).map(\.word)
+        }
+
+        #expect(words(from: 17, to: 83) == ["ancient"])
+        #expect(words(from: 2, to: 74) == ["the", "ancient"])
+        // A short dab still selects the word under it.
+        #expect(words(from: 45, to: 47) == ["ancient"])
+        #expect(StrokeWordExtractor.coveredHits([], samples: []).isEmpty)
+    }
+
     @Test func hitTestReturnsMostRecentMatchOrNil() {
         let stroke = HighlightStroke(
             points: [StrokePoint(x: 0, y: 0), StrokePoint(x: 100, y: 0)],

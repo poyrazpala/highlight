@@ -51,8 +51,12 @@ A small Python service that accepts a presentation upload and runs LibreOffice h
 All three iOS targets share `HighlightCore` and persist highlights/vocabulary inside the `group.com.poyrazpala.highlight` App Group via `SharedWorkspace`:
 
 - **`Highlight` (Universal iPhone + iPad App):** Primary `GlobalVocabularyHubView` (cross-source search, offline dictionary lookup, flashcard review, CSV export), in-place PDF opening (`.onOpenURL`), and optional local reader.
-- **`HighlightSafariExtension` (Safari Web Extension):** Renders a Shadow-DOM edge-docked floating toolbar and freehand `<canvas>` brush on web articles, resolving painted DOM words and querying `SafariWebExtensionHandler` → `DictionaryService` (`en_tr.sqlite`).
+- **`HighlightSafariExtension` (Safari Web Extension):** Renders a Shadow-DOM edge-docked floating toolbar and freehand `<canvas>` brush on web articles, resolving painted DOM words and querying `SafariWebExtensionHandler` → `DictionaryService` (`en_tr.sqlite`). Safari runs no content scripts in its PDF viewer, so `background.js` sends PDF addresses to `viewer.html`, which renders them with the bundled [PDF.js](https://mozilla.github.io/pdf.js/) and loads the same toolbar script.
 - **`HighlightActionExtension` (*"Highlight ile Boya"* Action Extension):** Presents `PDFOverlayReaderView` (with `FloatingHighlighterToolbar` and 1-finger painting + 2-finger pan/zoom) directly over any app from the Share Sheet without importing files into a library.
+
+## 5. Chrome Extension
+
+`tools/build_chrome_extension.py` combines the Safari extension's toolbar, viewer and background script with `ChromeExtension/`. Chrome has no app behind it, so `backend.js` answers the messages that `SafariWebExtensionHandler` answers on iPad: it looks words up in a JSON export of `en_tr.sqlite` and keeps highlights in `chrome.storage.local`.
 
 ## Data flow
 

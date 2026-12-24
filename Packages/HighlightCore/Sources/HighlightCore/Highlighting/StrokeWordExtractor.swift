@@ -64,6 +64,38 @@ public struct StrokeWordExtractor: Sendable {
         [0, tolerance, -tolerance]
     }
 
+    /// Drops words the stroke only brushed past, e.g. a neighbour touched by overshooting.
+    ///
+    /// Keeps every hit covered for at least `minimumCoverage` of its length, or the best
+    /// covered one when none reaches it. `step` is the spacing the samples were taken at.
+    public static func coveredHits(
+        _ hits: [WordHit],
+        samples: [StrokePoint],
+        step: Double = 5.0,
+        minimumCoverage: Double = 0.4
+    ) -> [WordHit] {
+        let slack = 10.0
+        let scored = deduplicated(hits).map { hit -> (hit: WordHit, coverage: Double) in
+            let rect = hit.rect
+            let inside = samples.filter {
+                $0.x >= rect.x && $0.x <= rect.x + rect.width
+                    && $0.y >= rect.y - slack && $0.y <= rect.y + rect.height + slack
+            }
+            guard let minX = inside.map(\.x).min(), let maxX = inside.map(\.x).max(),
+                  let minY = inside.map(\.y).min(), let maxY = inside.map(\.y).max() else {
+                return (hit, 0)
+            }
+            let isVertical = rect.height > rect.width * 2
+            let extent = isVertical ? maxY - minY : maxX - minX
+            let length = isVertical ? rect.height : rect.width
+            return (hit, length > 0 ? (extent + step) / length : 0)
+        }
+
+        let covered = scored.filter { $0.coverage >= minimumCoverage }
+        if !covered.isEmpty { return covered.map(\.hit) }
+        return scored.max { $0.coverage < $1.coverage }.map { [$0.hit] } ?? []
+    }
+
     /// Joins hits into a clean phrase in reading order.
     ///
     /// With `yAxisUp` (PDF space) rows are read from the highest y downward;

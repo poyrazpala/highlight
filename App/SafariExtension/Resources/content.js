@@ -4,6 +4,16 @@
 
   const api = typeof browser !== "undefined" ? browser : chrome;
 
+  // Chrome does run content scripts beside its PDF viewer, but the text is out of reach there.
+  if (document.contentType === "application/pdf") {
+    if (location.hash !== "#highlight=off") api.runtime.sendMessage({ openPDF: location.href });
+    return;
+  }
+
+  // The bundled PDF viewer loads this same script as an extension page. It announces the
+  // open document (and every page it renders) through window events.
+  const isViewer = location.protocol.endsWith("-extension:");
+
   const COLORS = {
     yellow: { hex: "#FFD640", rgba: "rgba(255, 214, 64, 0.38)", label: "Sarı" },
     green:  { hex: "#6BD173", rgba: "rgba(107, 209, 115, 0.38)", label: "Yeşil" },
@@ -19,7 +29,10 @@
     offsetY: 0,
     activeColor: "yellow",
     documentID: "",
+    pageURL: isViewer ? "" : location.href,
+    pageTitle: isViewer ? "" : null,
     highlights: [],
+    anchors: {},
     selected: null,
     selectedLookup: null,
     anchorRect: null,
@@ -30,9 +43,10 @@
   const pageStyle = document.createElement("style");
   pageStyle.textContent = `
     mark[data-hl-id] {
-      border-radius: 4px;
-      padding: 0 2px;
-      color: inherit;
+      border-radius: 3px;
+      margin: 0 !important;
+      padding: 0 !important;
+      color: inherit !important;
       cursor: pointer;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
@@ -296,93 +310,150 @@
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
 
-  function sendNative(nativeAction, payload) {
-    return new Promise((resolve) => {
-      try {
-        api.runtime.sendMessage({ nativeAction, payload }, (resp) => {
-          resolve(resp || { ok: false });
-        });
-      } catch (_err) {
-        resolve({ ok: false });
-      }
-    });
+  async function sendNative(nativeAction, payload) {
+    try {
+      const resp = await api.runtime.sendMessage({ nativeAction, payload });
+      return resp || { ok: false };
+    } catch (_err) {
+      return { ok: false };
+    }
   }
 
-  // Paint stroke state
-  let drawing = false;
-  let activePointerId = null;
-  let strokePoints = [];
-  let activeTouchCount = 0;
+  function currentURL() {
+    return isViewer ? state.pageURL : location.href;
+  }
 
-  canvas.addEventListener("touchstart", (e) => {
-    activeTouchCount = e.touches.length;
-    if (activeTouchCount >= 2) {
-      // Yield to 2-finger page scroll / pinch zoom
-      cancelLiveStroke();
-      canvas.style.pointerEvents = "none";
-      setTimeout(() => {
-        if (state.painting) canvas.style.pointerEvents = "auto";
-      }, 450);
+  // MARK: Pointer input
+
+  /// The pointer being followed: {id, type, points, tapOnly}, or null.
+  let stroke = null;
+  /// Fingers scrolling the page while the pen is on: {x, y, scroller}, or null.
+  let pan = null;
+  /// Once the Pencil has painted, fingers scroll and tap but no longer paint.
+  let pencilSeen = false;
+
+  // Apple Pencil contacts are also reported as touches; only fingers count as gestures.
+  function fingersOf(touchList) {
+    return Array.from(touchList).filter((t) => t.touchType !== "stylus");
+  }
+
+  function centerOf(touches) {
+    const total = touches.reduce((sum, t) => ({ x: sum.x + t.clientX, y: sum.y + t.clientY }), { x: 0, y: 0 });
+    return { x: total.x / touches.length, y: total.y / touches.length };
+  }
+
+  /// Runs `body` with the overlay out of the way so hit testing reaches the page.
+  function withOverlayHidden(body) {
+    host.style.display = "none";
+    try {
+      return body();
+    } finally {
+      host.style.display = "";
     }
+  }
+
+  function scrollerAt(x, y) {
+    let el = withOverlayHidden(() => document.elementFromPoint(x, y));
+    while (el && el !== document.body && el !== document.documentElement) {
+      const style = getComputedStyle(el);
+      const scrollsY = /(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight;
+      const scrollsX = /(auto|scroll)/.test(style.overflowX) && el.scrollWidth > el.clientWidth;
+      if (scrollsY || scrollsX) return el;
+      el = el.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  // The canvas covers the page while the pen is on, so scrolling is done by hand:
+  // with two fingers, or with one when the Pencil is what paints.
+  canvas.addEventListener("touchstart", (e) => {
+    const fingers = fingersOf(e.touches);
+    if (fingers.length < (pencilSeen ? 1 : 2) || (stroke && stroke.type === "pen")) return;
+    if (fingers.length >= 2) cancelStroke();
+    const center = centerOf(fingers);
+    pan = { ...center, scroller: scrollerAt(center.x, center.y) };
   }, { passive: true });
 
-  canvas.addEventListener("touchend", (e) => {
-    activeTouchCount = e.touches.length;
-  }, { passive: true });
+  canvas.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    const fingers = fingersOf(e.touches);
+    if (!pan || !fingers.length) return;
+    const center = centerOf(fingers);
+    pan.scroller.scrollBy({ left: pan.x - center.x, top: pan.y - center.y, behavior: "instant" });
+    Object.assign(pan, center);
+  }, { passive: false });
+
+  const endTouch = (e) => {
+    // Keep scrolling until every finger is up, so the last one to leave does not paint.
+    const fingers = fingersOf(e.touches);
+    if (!fingers.length) pan = null;
+    else if (pan) Object.assign(pan, centerOf(fingers));
+  };
+  canvas.addEventListener("touchend", endTouch, { passive: true });
+  canvas.addEventListener("touchcancel", endTouch, { passive: true });
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (!state.painting) return;
-    if (e.pointerType === "touch" && activeTouchCount >= 2) return;
-    if (drawing) return;
+    if (!state.painting || e.button > 0) return;
+    const isPencil = e.pointerType === "pen";
+    // The Pencil takes over from a resting palm; any other second pointer is ignored.
+    if (stroke && (!isPencil || stroke.type === "pen")) return;
+    if (e.pointerType === "touch" && pan) return;
+    cancelStroke();
+    if (isPencil) {
+      pencilSeen = true;
+      pan = null;
+    }
 
-    drawing = true;
-    activePointerId = e.pointerId;
-    strokePoints = [{ x: e.clientX, y: e.clientY }];
-    state.selected = null;
-    state.drawerOpen = false;
-    renderUI();
+    stroke = {
+      id: e.pointerId,
+      type: e.pointerType,
+      points: [{ x: e.clientX, y: e.clientY }],
+      tapOnly: e.pointerType === "touch" && pencilSeen
+    };
+    if (state.selected || state.drawerOpen) {
+      state.selected = null;
+      state.drawerOpen = false;
+      renderUI();
+    }
+    // Keep receiving the stroke when it slides under the toolbar.
+    try { canvas.setPointerCapture(e.pointerId); } catch (_err) { /* pointer already gone */ }
     drawLiveStroke();
     e.preventDefault();
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    if (!drawing || e.pointerId !== activePointerId) return;
-    if (e.pointerType === "touch" && activeTouchCount >= 2) {
-      cancelLiveStroke();
-      return;
-    }
-    const last = strokePoints[strokePoints.length - 1];
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const last = stroke.points[stroke.points.length - 1];
     const dx = e.clientX - last.x;
     const dy = e.clientY - last.y;
     if (dx * dx + dy * dy >= 3) {
-      strokePoints.push({ x: e.clientX, y: e.clientY });
+      stroke.points.push({ x: e.clientX, y: e.clientY });
       drawLiveStroke();
     }
     e.preventDefault();
   });
 
   canvas.addEventListener("pointerup", async (e) => {
-    if (!drawing || e.pointerId !== activePointerId) return;
-    strokePoints.push({ x: e.clientX, y: e.clientY });
-    const pts = strokePoints.slice();
-    cancelLiveStroke();
-    await processPaintedStroke(pts);
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const { points, tapOnly } = stroke;
+    points.push({ x: e.clientX, y: e.clientY });
+    cancelStroke();
+    await processPaintedStroke(points, { tapOnly });
   });
 
-  canvas.addEventListener("pointercancel", () => {
-    cancelLiveStroke();
+  canvas.addEventListener("pointercancel", (e) => {
+    if (stroke && e.pointerId === stroke.id) cancelStroke();
   });
 
-  function cancelLiveStroke() {
-    drawing = false;
-    activePointerId = null;
-    strokePoints = [];
+  function cancelStroke() {
+    stroke = null;
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
   function drawLiveStroke() {
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    if (!strokePoints.length) return;
+    if (!stroke || stroke.tapOnly) return;
+    const strokePoints = stroke.points;
     const col = COLORS[state.activeColor] || COLORS.yellow;
     ctx.save();
     ctx.lineCap = "round";
@@ -447,94 +518,229 @@
     return null;
   }
 
+  // Hyphens separate words here, so "generated" can be painted on its own in "AI-generated";
+  // phraseFrom() puts them back. Soft hyphens (U+00AD) are invisible and belong to the word.
   function isWordChar(ch) {
-    return /[A-Za-z0-9'\u2019-]/.test(ch);
+    return /[\p{L}\p{N}'\u2019\u00AD]/u.test(ch);
+  }
+
+  function trimWord(raw) {
+    return raw.normalize("NFKC").replace(/\u00AD/g, "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  }
+
+  // A stroke rarely starts and stops exactly at the word's edges, so a neighbour that is
+  // only brushed is dropped as long as another word is properly covered.
+  const MIN_COVERAGE = 0.4;
+  const VERTICAL_SLACK = 10;
+
+  function wordAt(pt) {
+    const caret = caretRangeAt(pt.x, pt.y);
+    const textNode = caret && caret.startContainer;
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return null;
+    const text = textNode.nodeValue || "";
+    if (!text.trim()) return null;
+
+    // The caret sits between two characters: the painted word is on either side of it.
+    const offset = Math.min(Math.max(caret.startOffset, 0), text.length);
+    for (const idx of [offset, offset - 1]) {
+      if (idx < 0 || idx >= text.length || !isWordChar(text[idx])) continue;
+      let start = idx;
+      let end = idx + 1;
+      while (start > 0 && isWordChar(text[start - 1])) start--;
+      while (end < text.length && isWordChar(text[end])) end++;
+
+      const word = trimWord(text.slice(start, end));
+      if (!word) continue;
+      const range = document.createRange();
+      range.setStart(textNode, start);
+      range.setEnd(textNode, end);
+      for (const rect of range.getClientRects()) {
+        if (
+          rect.width > 0 && rect.height > 0 &&
+          pt.x >= rect.left - 1 && pt.x <= rect.right + 1 &&
+          pt.y >= rect.top - VERTICAL_SLACK && pt.y <= rect.bottom + VERTICAL_SLACK
+        ) {
+          return { word, rect, range, textNode, start, end };
+        }
+      }
+    }
+    return null;
   }
 
   function extractWordsUnderStroke(points) {
-    const wasActive = canvas.classList.contains("active");
-    canvas.style.pointerEvents = "none";
-    host.style.display = "none";
-
-    const samples = samplePolyline(points, 6);
-    const seenKeys = new Set();
-    const hits = [];
-
-    try {
-      // Check if user tapped an existing <mark data-hl-id>
-      if (points.length >= 1) {
-        const first = points[0];
-        const last = points[points.length - 1];
-        if (Math.hypot(last.x - first.x, last.y - first.y) < 10) {
-          const el = document.elementFromPoint(first.x, first.y);
-          const mark = el && el.closest ? el.closest("mark[data-hl-id]") : null;
-          if (mark) {
-            const existingId = mark.getAttribute("data-hl-id");
-            const rect = mark.getBoundingClientRect();
-            return { existingId, anchor: rect, hits: [] };
-          }
+    return withOverlayHidden(() => {
+      const first = points[0];
+      const last = points[points.length - 1];
+      if (Math.hypot(last.x - first.x, last.y - first.y) < 10) {
+        const el = document.elementFromPoint(first.x, first.y);
+        const mark = el && el.closest ? el.closest("mark[data-hl-id]") : null;
+        if (mark) {
+          return {
+            existingId: mark.getAttribute("data-hl-id"),
+            anchor: mark.getBoundingClientRect(),
+            hits: []
+          };
         }
       }
 
-      for (const pt of samples) {
-        const caret = caretRangeAt(pt.x, pt.y);
-        if (!caret || !caret.startContainer || caret.startContainer.nodeType !== Node.TEXT_NODE) {
-          continue;
+      const found = [];
+      const step = 4;
+      for (const pt of samplePolyline(points, step)) {
+        const hit = wordAt(pt);
+        if (!hit) continue;
+        let entry = found.find((h) => h.textNode === hit.textNode && h.start === hit.start);
+        if (!entry) {
+          entry = { ...hit, minX: pt.x, maxX: pt.x };
+          found.push(entry);
         }
-        const textNode = caret.startContainer;
-        const text = textNode.nodeValue || "";
-        if (!text.trim()) continue;
-
-        let idx = Math.min(Math.max(caret.startOffset, 0), text.length - 1);
-        if (!isWordChar(text[idx]) && idx > 0 && isWordChar(text[idx - 1])) {
-          idx -= 1;
-        }
-        if (!isWordChar(text[idx])) continue;
-
-        let start = idx;
-        let end = idx + 1;
-        while (start > 0 && isWordChar(text[start - 1])) start--;
-        while (end < text.length && isWordChar(text[end])) end++;
-
-        const word = text.slice(start, end).replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-        if (!word) continue;
-
-        const wordRange = document.createRange();
-        wordRange.setStart(textNode, start);
-        wordRange.setEnd(textNode, end);
-        const rect = wordRange.getBoundingClientRect();
-        if (!rect || rect.width === 0 || rect.height === 0) continue;
-
-        // Verify stroke point is actually on/near the word bounding box
-        const pad = 14;
-        if (
-          pt.x < rect.left - pad ||
-          pt.x > rect.right + pad ||
-          pt.y < rect.top - pad ||
-          pt.y > rect.bottom + pad
-        ) {
-          continue;
-        }
-
-        const key = `${Math.round(rect.top / 4)}:${Math.round(rect.left / 4)}:${word.toLowerCase()}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-
-        hits.push({ word, rect, range: wordRange.cloneRange() });
+        entry.minX = Math.min(entry.minX, pt.x);
+        entry.maxX = Math.max(entry.maxX, pt.x);
       }
-    } finally {
-      host.style.display = "";
-      canvas.style.pointerEvents = wasActive ? "auto" : "none";
-    }
-
-    hits.sort((a, b) => {
-      if (Math.abs(a.rect.top - b.rect.top) > Math.min(a.rect.height, b.rect.height) * 0.5) {
-        return a.rect.top - b.rect.top;
+      for (const entry of found) {
+        entry.coverage = (entry.maxX - entry.minX + step) / entry.rect.width;
       }
-      return a.rect.left - b.rect.left;
+
+      let hits = found.filter((h) => h.coverage >= MIN_COVERAGE);
+      if (!hits.length && found.length) {
+        hits = [found.reduce((best, h) => (h.coverage > best.coverage ? h : best))];
+      }
+      hits.sort((a, b) => {
+        if (Math.abs(a.rect.top - b.rect.top) > Math.min(a.rect.height, b.rect.height) * 0.5) {
+          return a.rect.top - b.rect.top;
+        }
+        return a.rect.left - b.rect.left;
+      });
+      return { existingId: null, hits };
     });
+  }
 
-    return { existingId: null, hits };
+  /// Joins painted words into the text to look up.
+  function phraseFrom(hits) {
+    return hits.reduce((phrase, hit, i) => {
+      if (i === 0) return hit.word;
+      const prev = hits[i - 1];
+      const rest = prev.textNode.nodeValue.slice(prev.end);
+      if (prev.textNode === hit.textNode) {
+        // Both halves of "well-known" were painted.
+        const joined = /^[-\u2010\u2011]$/.test(rest.slice(0, hit.start - prev.end));
+        return phrase + (joined ? "-" : " ") + hit.word;
+      }
+      const onNextLine = hit.rect.top > prev.rect.top + prev.rect.height * 0.5;
+      // "trans-" at the end of a PDF line and "lation" on the next.
+      if (onNextLine && /^[-\u2010\u2011]\s*$/.test(rest)) return phrase + hit.word;
+      // One word split by markup, such as a drop cap.
+      const touching = !onNextLine && !rest && hit.start === 0 && hit.rect.left - prev.rect.right < 1;
+      return phrase + (touching ? "" : " ") + hit.word;
+    }, "").trim();
+  }
+
+  // MARK: Anchors — how a highlight finds its words again after a reload or PDF re-render
+
+  const CONTEXT_LENGTH = 24;
+
+  function scopeOf(node) {
+    const el = node.parentElement && node.parentElement.closest("[data-hl-scope]");
+    return el ? { root: el, name: el.getAttribute("data-hl-scope") } : { root: document.body, name: "" };
+  }
+
+  function textIndex(root) {
+    const nodes = [];
+    let text = "";
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => n.parentElement && n.parentElement.closest("script,style,noscript,textarea")
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT
+    });
+    while (walker.nextNode()) {
+      nodes.push({ node: walker.currentNode, start: text.length });
+      text += walker.currentNode.nodeValue;
+    }
+    return { nodes, text };
+  }
+
+  function anchorsFor(hits) {
+    const cache = new Map();
+    return hits.map((hit) => {
+      const { root, name } = scopeOf(hit.textNode);
+      if (!cache.has(root)) cache.set(root, textIndex(root));
+      const { nodes, text } = cache.get(root);
+      const at = nodes.find((n) => n.node === hit.textNode);
+      if (!at) return null;
+      const start = at.start + hit.start;
+      const end = at.start + hit.end;
+      return {
+        scope: name,
+        quote: text.slice(start, end),
+        before: text.slice(Math.max(0, start - CONTEXT_LENGTH), start),
+        after: text.slice(end, end + CONTEXT_LENGTH)
+      };
+    }).filter(Boolean);
+  }
+
+  function locate(anchor, { text }) {
+    let best = -1;
+    let bestScore = -1;
+    for (let i = text.indexOf(anchor.quote); i !== -1; i = text.indexOf(anchor.quote, i + 1)) {
+      let score = 0;
+      while (
+        score < anchor.before.length &&
+        text[i - 1 - score] === anchor.before[anchor.before.length - 1 - score]
+      ) score++;
+      const end = i + anchor.quote.length;
+      let k = 0;
+      while (k < anchor.after.length && text[end + k] === anchor.after[k]) k++;
+      if (score + k > bestScore) {
+        bestScore = score + k;
+        best = i;
+      }
+    }
+    // Skip words whose surroundings changed rather than marking an unrelated occurrence.
+    const needed = Math.min(8, anchor.before.length + anchor.after.length);
+    return bestScore >= needed ? best : -1;
+  }
+
+  function restoreMarks(scopeName) {
+    const root = scopeName
+      ? document.querySelector(`[data-hl-scope="${CSS.escape(scopeName)}"]`)
+      : document.body;
+    if (!root) return;
+    for (const highlight of state.highlights) {
+      if (root.querySelector(`mark[data-hl-id="${CSS.escape(highlight.id)}"]`)) continue;
+      for (const anchor of state.anchors[highlight.id] || []) {
+        if (anchor.scope !== scopeName) continue;
+        const index = textIndex(root);
+        const start = locate(anchor, index);
+        if (start < 0) continue;
+        const holder = index.nodes.findLast((n) => n.start <= start);
+        const from = start - holder.start;
+        if (from + anchor.quote.length > holder.node.nodeValue.length) continue;
+        const range = document.createRange();
+        range.setStart(holder.node, from);
+        range.setEnd(holder.node, from + anchor.quote.length);
+        wrapHitsWithMark([{ range }], highlight.id, highlight.color);
+      }
+    }
+  }
+
+  function anchorsKey() {
+    return "anchors:" + state.documentID;
+  }
+
+  async function loadAnchors() {
+    try {
+      const key = anchorsKey();
+      state.anchors = (await api.storage.local.get(key))[key] || {};
+    } catch (_err) {
+      state.anchors = {};
+    }
+  }
+
+  async function saveAnchors() {
+    try {
+      await api.storage.local.set({ [anchorsKey()]: state.anchors });
+    } catch (_err) {
+      // The highlight itself is stored natively; only its position on the page is lost.
+    }
   }
 
   function wrapHitsWithMark(hits, highlightId, colorKey) {
@@ -566,15 +772,15 @@
     renderUI();
   }
 
-  async function processPaintedStroke(points) {
+  async function processPaintedStroke(points, { tapOnly = false } = {}) {
     const result = extractWordsUnderStroke(points);
     if (result.existingId) {
       await openExistingHighlight(result.existingId, result.anchor);
       return;
     }
-    if (!result.hits.length) return;
+    if (tapOnly || !result.hits.length) return;
 
-    const phrase = result.hits.map((h) => h.word).join(" ").trim();
+    const phrase = phraseFrom(result.hits);
     if (!phrase) return;
 
     const firstRect = result.hits[0].rect;
@@ -586,17 +792,19 @@
       bottom: Math.max(firstRect.bottom, lastRect.bottom)
     };
 
+    // Read positions before the marks split the text nodes.
+    const anchors = anchorsFor(result.hits);
     const resp = await sendNative("paintPhrase", {
       text: phrase,
       color: state.activeColor,
-      url: location.href,
-      title: document.title,
+      url: currentURL(),
+      title: isViewer ? state.pageTitle : document.title,
       save: true
     });
 
     const highlight = (resp && resp.ok && resp.highlight) ? resp.highlight : {
       id: "local-" + Date.now(),
-      documentID: state.documentID || ("web:" + location.href),
+      documentID: state.documentID || ("web:" + currentURL()),
       extractedText: phrase,
       lookupTerm: phrase,
       turkishSummary: "",
@@ -605,6 +813,9 @@
 
     wrapHitsWithMark(result.hits, highlight.id, highlight.color);
     state.highlights.push(highlight);
+    state.documentID = state.documentID || highlight.documentID;
+    state.anchors[highlight.id] = anchors;
+    if (resp && resp.ok) saveAnchors();
     state.selected = highlight;
     state.selectedLookup = (resp && resp.ok) ? resp.lookup : null;
     state.anchorRect = unionRect;
@@ -634,6 +845,8 @@
       }
     });
     state.highlights = state.highlights.filter((h) => h.id !== highlight.id);
+    delete state.anchors[highlight.id];
+    saveAnchors();
     if (state.selected && state.selected.id === highlight.id) {
       state.selected = null;
       state.selectedLookup = null;
@@ -660,7 +873,9 @@
     const midX = (anchor.left + anchor.right) / 2;
     const left = Math.min(Math.max(midX - w / 2, 12), window.innerWidth - w - 12);
     const above = anchor.top - h - 12;
-    const top = above >= 12 ? above : Math.min(anchor.bottom + 12, window.innerHeight - h - 12);
+    // The viewer's title bar stays usable while painting, above this overlay.
+    const topmost = isViewer ? 68 : 12;
+    const top = above >= topmost ? above : Math.min(anchor.bottom + 12, window.innerHeight - h - 12);
     return `left:${Math.round(left)}px;top:${Math.round(top)}px;`;
   }
 
@@ -675,12 +890,14 @@
       bodyHTML += `<div class="meta">
         <div><strong>${escapeHTML(lk.matchedTerm)}</strong> ${lk.isPhrase ? '<span class="muted">(phrase)</span>' : ""}</div>
         ${lk.lemmaUsed ? `<div class="muted">kök: ${escapeHTML(lk.lemmaUsed)}</div>` : ""}
-        ${ipaEntry ? `<div class="muted">/${escapeHTML(ipaEntry.ipa)}/</div>` : ""}
+        ${ipaEntry ? `<div class="muted">/${escapeHTML(ipaEntry.ipa.replace(/^\/+|\/+$/g, ""))}/</div>` : ""}
       </div><div class="meanings">`;
 
       const groups = {};
       for (const entry of lk.entries) {
-        const key = entry.pos || "meaning";
+        // "saw" also lists "see": name the other word its meanings belong to.
+        const other = entry.headword && entry.headword.toLowerCase() !== lk.matchedTerm;
+        const key = (entry.pos || "meaning") + (other ? ` · ${entry.headword}` : "");
         if (!groups[key]) groups[key] = [];
         groups[key].push(...(entry.meanings || []));
       }
@@ -776,9 +993,10 @@
       railInner = `
         <div class="rail" id="drag-rail">
           <button class="paint-btn ${state.painting ? "on" : ""}" data-action="toggle-paint"
+            title="${state.painting ? "Kalemi bırak" : "Kalemi seç"}" aria-pressed="${state.painting}"
             style="${state.painting ? `background:${activeCol.hex}` : ""}">
             <span style="font-size:16px;">🖍️</span>
-            <span>${state.painting ? "Boya" : "Gezin"}</span>
+            <span>Kalem</span>
           </button>
           <div class="divider"></div>
           ${colorDots}
@@ -812,6 +1030,7 @@
         const act = btn.getAttribute("data-action");
         if (act === "toggle-paint") {
           state.painting = !state.painting;
+          pencilSeen = false;
           state.selected = null;
           renderUI();
         } else if (act === "collapse") {
@@ -912,13 +1131,45 @@
     }
   });
 
-  // Initial load
-  (async () => {
-    const resp = await sendNative("loadPage", { url: location.href });
+  async function openDocument() {
+    state.highlights = [];
+    state.anchors = {};
+    state.selected = null;
+    state.documentID = "";
+    const resp = await sendNative("loadPage", { url: currentURL() });
     if (resp && resp.ok) {
       state.documentID = resp.documentID || "";
-      state.highlights = Array.isArray(resp.highlights) ? resp.highlights : [];
+      // Keep anything painted while the saved highlights were still loading.
+      const painted = { list: state.highlights, anchors: state.anchors };
+      await loadAnchors();
+      Object.assign(state.anchors, painted.anchors);
+      const saved = Array.isArray(resp.highlights) ? resp.highlights : [];
+      const savedIDs = new Set(saved.map((h) => h.id));
+      state.highlights = saved.concat(painted.list.filter((h) => !savedIDs.has(h.id)));
     }
     renderUI();
-  })();
+  }
+
+  // Show the toolbar at once; saved highlights follow when the dictionary side answers.
+  renderUI();
+  if (isViewer) {
+    window.addEventListener("highlight:document", async (e) => {
+      state.pageURL = e.detail.url;
+      state.pageTitle = e.detail.title;
+      await openDocument();
+      document.querySelectorAll("[data-hl-scope]").forEach((el) => {
+        restoreMarks(el.getAttribute("data-hl-scope"));
+      });
+    });
+    window.addEventListener("highlight:scope-ready", (e) => restoreMarks(e.detail.scope));
+  } else {
+    openDocument().then(() => {
+      restoreMarks("");
+      // Pages that fill in their article after load.
+      if (state.highlights.length) {
+        setTimeout(() => restoreMarks(""), 1500);
+        setTimeout(() => restoreMarks(""), 4000);
+      }
+    });
+  }
 })();

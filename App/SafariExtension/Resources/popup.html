@@ -25,6 +25,18 @@
       font-size: 13px;
       cursor: pointer;
     }
+    button.secondary {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(120,120,128,0.18);
+      color: inherit;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
     .lookup-box {
       margin-top: 12px;
       padding-top: 12px;
@@ -47,8 +59,9 @@
 </head>
 <body>
   <h1>Highlight Toolbar</h1>
-  <p>Sayfa kenarındaki yüzen fosforlu kalemi açıp metnin üzerini boyayın.</p>
+  <p>Toolbar'dan kalemi seçip kelimenin üzerini boyayın.</p>
   <button id="toggle-btn" class="primary">Yüzen Toolbar'ı Göster / Gizle</button>
+  <button id="pdf-btn" class="secondary">PDF Aç</button>
 
   <div class="lookup-box">
     <input id="query-input" type="search" placeholder="Hızlı EN → TR kelime ara…" autocomplete="off" />

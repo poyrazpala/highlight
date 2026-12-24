@@ -17,7 +17,8 @@ struct ExtensionSetupGuideView: View {
                         steps: [
                             "Ayarlar → Uygulamalar → Safari → Uzantılar → Highlight'ı açın ve tüm siteler için izin verin.",
                             "Safari'de herhangi bir İngilizce makale açtığınızda sağ kenarda yüzen Highlight toolbar'ı belirir.",
-                            "Toolbar'dan 'Boya' modunu seçip parmağınızla veya Apple Pencil ile kelimenin üstünü fosforlu kalemle çizin."
+                            "Toolbar'dan 'Kalem'i seçip parmağınızla veya Apple Pencil ile kelimenin üstünü çizin; Türkçesi hemen yanında açılır. İki parmakla sayfayı kaydırabilirsiniz.",
+                            "Safari'de bir PDF bağlantısı açtığınızda da aynı toolbar çıkar. Çıkmazsa adres çubuğundaki uzantı menüsünden Highlight → 'PDF Aç'a dokunun."
                         ]
                     )
 

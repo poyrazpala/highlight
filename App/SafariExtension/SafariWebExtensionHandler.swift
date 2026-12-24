@@ -69,7 +69,8 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 turkishSummary: summary,
                 color: color,
                 sourceTitle: (title?.isEmpty == false) ? title : url,
-                sourceURL: url.isEmpty ? nil : url
+                // PDFs opened from Files have an identifier here, not a link to go back to.
+                sourceURL: url.hasPrefix("http") ? url : nil
             )
 
             if save {

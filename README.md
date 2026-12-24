@@ -58,7 +58,7 @@ npm ci && npx playwright install chromium webkit
 npm test
 ```
 
-WebKit on a computer is not Safari on an iPad: the extension's own side (permissions, the native dictionary, Apple Pencil) still has to be tried on a device. GitHub runs all tests and builds the iOS app on every push (`.github/workflows/tests.yml`).
+WebKit on a computer is not Safari on an iPad: the extension's own side (permissions, the native dictionary, Apple Pencil) still has to be tried on a device.
 
 With CommandLineTools only (the Swift Testing macro plugin ships under `.../host/plugins/testing`):
 
@@ -84,7 +84,7 @@ To correct a translation, edit `tools/curated_en_tr.txt`; its header explains th
 ### Where the translations come from
 
 - [Wiktionary](https://www.wiktionary.org/) (English and Turkish editions), extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and provided by [Kaikki.org](https://kaikki.org/), under [CC BY-SA](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
-- `tools/curated_en_tr.txt`: about 5,400 lines written for this project with an AI assistant, for words the open sources lack or translate poorly. They were not taken from a published dictionary and have not been reviewed by a lexicographer.
+- `tools/curated_en_tr.txt`: about 5,400 lines written for this project, for words the open sources lack or translate poorly. They were not taken from a published dictionary and have not been reviewed by a lexicographer.
 - [Tatoeba](https://tatoeba.org/) sentence pairs ([CC BY 2.0 FR](https://tatoeba.org/en/terms_of_use)) decide the order of the meanings; no sentences are included.
 
 The database itself is therefore available under CC BY-SA.

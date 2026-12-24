@@ -81,9 +81,6 @@ private struct LicensesCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text("Bazı karşılıklar bu uygulama için bir yapay zekâ asistanıyla yazıldı ve bir sözlük uzmanınca denetlenmedi.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

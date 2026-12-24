@@ -7,8 +7,13 @@ const resultBox = document.getElementById("result");
 toggleBtn.addEventListener("click", async () => {
   const tabs = await api.tabs.query({ active: true, currentWindow: true });
   if (tabs[0] && tabs[0].id != null) {
-    await api.tabs.sendMessage(tabs[0].id, { type: "TOGGLE_TOOLBAR" });
-    window.close();
+    try {
+      await api.tabs.sendMessage(tabs[0].id, { type: "TOGGLE_TOOLBAR" });
+      window.close();
+    } catch (_err) {
+      // The browser's own pages, its extension store, and pages opened before the extension was.
+      resultBox.textContent = "Araç çubuğu bu sayfada açık değil. Sayfayı yenile veya bir web sayfası aç.";
+    }
   }
 });
 

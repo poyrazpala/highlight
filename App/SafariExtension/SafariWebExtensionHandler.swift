@@ -73,13 +73,12 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 sourceURL: url.hasPrefix("http") ? url : nil
             )
 
-            if save {
-                highlightRepository.add(highlight)
-            }
+            let saved = save && highlightRepository.add(highlight)
 
             return [
                 "ok": true,
                 "highlight": serializeHighlight(highlight),
+                "saved": saved,
                 "lookup": serializeLookup(lookup)
             ]
 
@@ -100,8 +99,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                   let color = HighlightColor(rawValue: colorRaw) else {
                 return ["ok": false, "error": "Invalid parameters"]
             }
-            highlightRepository.updateColor(id: uuid, documentID: documentID, color: color)
-            return ["ok": true]
+            return ["ok": highlightRepository.updateColor(id: uuid, documentID: documentID, color: color)]
 
         case "deleteHighlight":
             guard let idString = message["id"] as? String,
@@ -109,8 +107,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                   let documentID = message["documentID"] as? String else {
                 return ["ok": false, "error": "Invalid parameters"]
             }
-            highlightRepository.delete(id: uuid, documentID: documentID)
-            return ["ok": true]
+            return ["ok": highlightRepository.delete(id: uuid, documentID: documentID)]
 
         default:
             return ["ok": false, "error": "Unknown action: \(action)"]

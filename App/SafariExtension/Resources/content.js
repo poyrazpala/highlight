@@ -10,6 +10,9 @@
     return;
   }
 
+  // Pictures, SVG and XML files have no text to paint, or no place for a toolbar.
+  if (!(document.documentElement instanceof HTMLElement) || /^(image|video|audio)\//.test(document.contentType)) return;
+
   // The bundled PDF viewer loads this same script as an extension page. It announces the
   // open document (and every page it renders) through window events.
   const isViewer = location.protocol.endsWith("-extension:");
@@ -35,13 +38,20 @@
     anchors: {},
     selected: null,
     selectedLookup: null,
+    /// Why the painted text has no translation, when that is not the dictionary's fault.
+    problem: "",
     anchorRect: null,
     drawerOpen: false
   };
 
-  // Inject minimal page highlight mark CSS
-  const pageStyle = document.createElement("style");
-  pageStyle.textContent = `
+  // Adopted sheets work where the page's security policy forbids style elements and attributes.
+  function sheet(css) {
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(css);
+    return styles;
+  }
+
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet(`
     mark[data-hl-id] {
       border-radius: 3px;
       margin: 0 !important;
@@ -51,27 +61,29 @@
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
-  `;
-  (document.head || document.documentElement).appendChild(pageStyle);
+    @media print { highlight-toolbar { display: none !important; } }
+  `)];
 
-  // Host & Shadow DOM
-  const host = document.createElement("div");
-  host.id = "highlight-safari-root";
-  host.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;";
-  document.documentElement.appendChild(host);
+  // Host & Shadow DOM. Important inline styles win over anything the page says about its elements.
+  const host = document.createElement("highlight-toolbar");
+  for (const [property, value] of Object.entries({
+    display: "block", position: "fixed", inset: "0", margin: "0", padding: "0", border: "0",
+    "z-index": "2147483646", "pointer-events": "none", opacity: "1", visibility: "visible",
+    transform: "none", filter: "none"
+  })) host.style.setProperty(property, value, "important");
   // Read aloud, and hyphenated, as Turkish on an English page.
   host.lang = "tr";
+  document.documentElement.appendChild(host);
   const shadow = host.attachShadow({ mode: "open" });
 
-  shadow.innerHTML = `
-    <style>
+  shadow.adoptedStyleSheets = [sheet(`
       :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       canvas#paint-layer {
         position: fixed;
         inset: 0;
-        width: 100vw;
-        height: 100vh;
+        width: 100%;
+        height: 100%;
         pointer-events: none;
         touch-action: auto;
       }
@@ -85,6 +97,8 @@
         top: 50%;
         transform: translateY(-50%);
         pointer-events: auto;
+        /* Dragged by hand; a touch must not scroll the page instead. */
+        touch-action: none;
         z-index: 10;
         user-select: none;
         -webkit-user-select: none;
@@ -271,7 +285,6 @@
       }
       .drawer {
         position: fixed;
-        right: 68px;
         top: 50%;
         transform: translateY(-50%);
         width: 300px;
@@ -289,6 +302,8 @@
         pointer-events: auto;
         z-index: 19;
       }
+      .drawer.right { right: 68px; }
+      .drawer.left { left: 68px; }
       .drawer-list { overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
       .vocab-item {
         display: flex; gap: 8px; align-items: flex-start; padding: 7px;
@@ -297,7 +312,23 @@
       .vocab-bar { width: 4px; align-self: stretch; border-radius: 4px; flex-shrink: 0; }
       .vocab-word { font-size: 13px; font-weight: 600; }
       .vocab-tr { font-size: 12px; margin-top: 2px; }
-    </style>
+      [data-hue="yellow"] { --hue: #FFD640; }
+      [data-hue="green"] { --hue: #6BD173; }
+      [data-hue="blue"] { --hue: #5CA3FF; }
+      [data-hue="pink"] { --hue: #FF73AD; }
+      .dot[data-hue], .vocab-bar[data-hue], .pill-dot, .paint-btn.on[data-hue] { background: var(--hue); }
+      .pill-dot { width: 10px; height: 10px; border-radius: 50%; display: block; }
+      .pen-icon { font-size: 16px; }
+      .vocab-text { flex: 1; min-width: 0; }
+      .drawer-empty { font-size: 13px; padding: 12px 0; }
+      .toast {
+        position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+        max-width: min(420px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 12px;
+        background: rgba(28,28,30,0.92); color: #fff; font-size: 13px; line-height: 1.4;
+        text-align: center; z-index: 30;
+      }
+    `)];
+  shadow.innerHTML = `
     <canvas id="paint-layer"></canvas>
     <div id="ui-root"></div>
   `;
@@ -308,12 +339,11 @@
 
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(window.innerWidth * dpr);
-    canvas.height = Math.floor(window.innerHeight * dpr);
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  resizeCanvas();
-  window.addEventListener("resize", resizeCanvas);
+  new ResizeObserver(resizeCanvas).observe(canvas);
 
   async function sendNative(nativeAction, payload) {
     try {
@@ -326,6 +356,19 @@
 
   function currentURL() {
     return isViewer ? state.pageURL : location.href;
+  }
+
+  /// Says something that belongs to no word, for a few seconds.
+  let toastTimer = 0;
+  function showToast(text) {
+    shadow.querySelector(".toast")?.remove();
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = text;
+    shadow.appendChild(toast);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.remove(), 3500);
   }
 
   // MARK: Pointer input
@@ -349,11 +392,11 @@
 
   /// Runs `body` with the overlay out of the way so hit testing reaches the page.
   function withOverlayHidden(body) {
-    host.style.display = "none";
+    host.style.setProperty("display", "none", "important");
     try {
       return body();
     } finally {
-      host.style.display = "";
+      host.style.setProperty("display", "block", "important");
     }
   }
 
@@ -711,21 +754,27 @@
       ? document.querySelector(`[data-hl-scope="${CSS.escape(scopeName)}"]`)
       : document.body;
     if (!root) return;
+    const index = textIndex(root);
+    const found = [];
     for (const highlight of state.highlights) {
       if (root.querySelector(`mark[data-hl-id="${CSS.escape(highlight.id)}"]`)) continue;
       for (const anchor of state.anchors[highlight.id] || []) {
-        if (anchor.scope !== scopeName) continue;
-        const index = textIndex(root);
-        const start = locate(anchor, index);
-        if (start < 0) continue;
-        const holder = index.nodes.findLast((n) => n.start <= start);
-        const from = start - holder.start;
-        if (from + anchor.quote.length > holder.node.nodeValue.length) continue;
-        const range = document.createRange();
-        range.setStart(holder.node, from);
-        range.setEnd(holder.node, from + anchor.quote.length);
-        wrapHitsWithMark([{ range }], highlight.id, highlight.color);
+        const start = anchor.scope === scopeName ? locate(anchor, index) : -1;
+        if (start >= 0) found.push({ highlight, start, end: start + anchor.quote.length });
       }
+    }
+    // Wrapping a word leaves the text before it in place, so earlier positions stay valid.
+    found.sort((a, b) => b.start - a.start);
+    let limit = Infinity;
+    for (const { highlight, start, end } of found) {
+      const holder = index.nodes.findLast((n) => n.start <= start);
+      const from = start - holder.start;
+      if (end > limit || from + end - start > holder.node.nodeValue.length) continue;
+      limit = start;
+      const range = document.createRange();
+      range.setStart(holder.node, from);
+      range.setEnd(holder.node, from + end - start);
+      wrapHitsWithMark([{ range }], highlight.id, highlight.color);
     }
   }
 
@@ -742,9 +791,17 @@
     }
   }
 
-  async function saveAnchors() {
+  /// Stores where one highlight is; null forgets it. Another tab may have stored others meanwhile.
+  async function saveAnchors(id, anchors) {
+    if (anchors) state.anchors[id] = anchors;
+    else delete state.anchors[id];
     try {
-      await api.storage.local.set({ [anchorsKey()]: state.anchors });
+      const key = anchorsKey();
+      const stored = (await api.storage.local.get(key))[key] || {};
+      if (anchors) stored[id] = anchors;
+      else delete stored[id];
+      if (Object.keys(stored).length) await api.storage.local.set({ [key]: stored });
+      else await api.storage.local.remove(key);
     } catch (_err) {
       // The highlight itself is stored natively; only its position on the page is lost.
     }
@@ -769,14 +826,39 @@
     }
   }
 
+  const UNREACHABLE = "Sözlüğe ulaşılamadı. Sayfayı yenileyip tekrar dene.";
+
+  /// Counts what the card was asked to show, so that a late answer does not replace a newer one.
+  let cardRequest = 0;
+
+  function showCard(highlight, resp, rect) {
+    state.selected = highlight;
+    state.selectedLookup = resp.ok ? resp.lookup : null;
+    state.problem = resp.ok ? "" : UNREACHABLE;
+    state.anchorRect = rect;
+    renderUI();
+  }
+
+  function closeCard() {
+    cardRequest++;
+    if (!state.selected) return;
+    state.selected = null;
+    state.selectedLookup = null;
+    renderUI();
+  }
+
   async function openExistingHighlight(id, rect) {
     const item = state.highlights.find((h) => h.id === id);
     if (!item) return;
-    const resp = await sendNative("lookupOnly", { text: item.lookupTerm || item.extractedText });
-    state.selected = item;
-    state.selectedLookup = resp && resp.ok ? resp.lookup : null;
-    state.anchorRect = rect;
-    renderUI();
+    const request = ++cardRequest;
+    const resp = await sendNative("lookupOnly", { text: item.extractedText });
+    if (request === cardRequest) showCard(item, resp, rect);
+  }
+
+  /// The highlight all the painted words already belong to, if there is one.
+  function highlightUnder(hits) {
+    const ids = hits.map((hit) => hit.textNode.parentElement?.closest("mark[data-hl-id]")?.dataset.hlId);
+    return ids.every((id) => id && id === ids[0]) ? ids[0] : null;
   }
 
   async function processPaintedStroke(points, { tapOnly = false } = {}) {
@@ -785,10 +867,17 @@
       await openExistingHighlight(result.existingId, result.anchor);
       return;
     }
-    if (tapOnly || !result.hits.length) return;
-
+    if (tapOnly) return;
     const phrase = phraseFrom(result.hits);
-    if (!phrase) return;
+    if (!phrase) {
+      const [first, last] = [points[0], points[points.length - 1]];
+      if (Math.hypot(last.x - first.x, last.y - first.y) >= 10) {
+        showToast(isViewer
+          ? "Burada seçilebilir yazı yok. Taranmış PDF'lerde sayfa bir resimdir, kelimeler okunamaz."
+          : "Burada seçilebilir yazı yok.");
+      }
+      return;
+    }
 
     const firstRect = result.hits[0].rect;
     const lastRect = result.hits[result.hits.length - 1].rect;
@@ -799,8 +888,15 @@
       bottom: Math.max(firstRect.bottom, lastRect.bottom)
     };
 
+    const painted = highlightUnder(result.hits);
+    if (painted) {
+      await openExistingHighlight(painted, unionRect);
+      return;
+    }
+
     // Read positions before the marks split the text nodes.
     const anchors = anchorsFor(result.hits);
+    const request = ++cardRequest;
     const resp = await sendNative("paintPhrase", {
       text: phrase,
       color: state.activeColor,
@@ -809,30 +905,27 @@
       save: true
     });
 
-    const highlight = (resp && resp.ok && resp.highlight) ? resp.highlight : {
-      id: "local-" + Date.now(),
-      documentID: state.documentID || ("web:" + currentURL()),
-      extractedText: phrase,
-      lookupTerm: phrase,
-      turkishSummary: "",
-      color: state.activeColor
-    };
+    if (!resp.ok || !resp.highlight) {
+      if (request === cardRequest) showCard({ extractedText: phrase }, resp, unionRect);
+      return;
+    }
 
+    const { highlight } = resp;
     wrapHitsWithMark(result.hits, highlight.id, highlight.color);
-    state.highlights.push(highlight);
-    state.documentID = state.documentID || highlight.documentID;
-    state.anchors[highlight.id] = anchors;
-    if (resp && resp.ok) saveAnchors();
-    state.selected = highlight;
-    state.selectedLookup = (resp && resp.ok) ? resp.lookup : null;
-    state.anchorRect = unionRect;
-    renderUI();
+    if (resp.saved === false) {
+      showToast("Kelime Defteri'ne kaydedilemedi. Cihazda yer olduğundan emin ol.");
+    } else {
+      state.documentID = highlight.documentID;
+      state.highlights.push(highlight);
+      saveAnchors(highlight.id, anchors);
+    }
+    if (request === cardRequest) showCard(highlight, resp, unionRect);
   }
 
   async function changeHighlightColor(highlight, newColor) {
     highlight.color = newColor;
     const col = COLORS[newColor] || COLORS.yellow;
-    document.querySelectorAll(`mark[data-hl-id="${highlight.id}"]`).forEach((el) => {
+    document.querySelectorAll(`mark[data-hl-id="${CSS.escape(highlight.id)}"]`).forEach((el) => {
       el.style.backgroundColor = col.rgba;
     });
     await sendNative("updateColor", {
@@ -844,20 +937,13 @@
   }
 
   async function removeHighlight(highlight) {
-    document.querySelectorAll(`mark[data-hl-id="${highlight.id}"]`).forEach((mark) => {
-      const parent = mark.parentNode;
-      if (parent) {
-        parent.replaceChild(document.createTextNode(mark.textContent || ""), mark);
-        parent.normalize();
-      }
+    // Neighbouring text nodes stay separate: merging them could remove one the page still uses.
+    document.querySelectorAll(`mark[data-hl-id="${CSS.escape(highlight.id)}"]`).forEach((mark) => {
+      mark.replaceWith(...mark.childNodes);
     });
     state.highlights = state.highlights.filter((h) => h.id !== highlight.id);
-    delete state.anchors[highlight.id];
-    saveAnchors();
-    if (state.selected && state.selected.id === highlight.id) {
-      state.selected = null;
-      state.selectedLookup = null;
-    }
+    saveAnchors(highlight.id, null);
+    if (state.selected && state.selected.id === highlight.id) closeCard();
     await sendNative("deleteHighlight", {
       id: highlight.id,
       documentID: highlight.documentID
@@ -873,17 +959,18 @@
       .replace(/"/g, "&quot;");
   }
 
-  function computePopoverStyle(anchor) {
-    if (window.innerWidth <= 600 || !anchor) return "";
-    const w = 300;
-    const h = 250;
-    const midX = (anchor.left + anchor.right) / 2;
-    const left = Math.min(Math.max(midX - w / 2, 12), window.innerWidth - w - 12);
-    const above = anchor.top - h - 12;
+  function placePopover(popover, anchor) {
+    if (window.innerWidth <= 600 || !popover) return;
+    const { offsetWidth: w, offsetHeight: h } = popover;
+    // Opened from the word list, the card has no word to stand beside.
+    const middle = anchor ? (anchor.left + anchor.right) / 2 : window.innerWidth / 2;
+    const left = Math.min(Math.max(middle - w / 2, 12), window.innerWidth - w - 12);
     // The viewer's title bar stays usable while painting, above this overlay.
     const topmost = isViewer ? 68 : 12;
-    const top = above >= topmost ? above : Math.min(anchor.bottom + 12, window.innerHeight - h - 12);
-    return `left:${Math.round(left)}px;top:${Math.round(top)}px;`;
+    const above = anchor ? anchor.top - h - 12 : (window.innerHeight - h) / 2;
+    const top = above >= topmost ? above : Math.min(anchor ? anchor.bottom + 12 : topmost, window.innerHeight - h - 12);
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(Math.max(top, topmost))}px`;
   }
 
   /// As a Turkish dictionary names them; HighlightCore's DictionaryEntry has the same list.
@@ -914,28 +1001,30 @@
           <div>${escapeHTML((meanings || []).join(", "))}</div>
         </div>`;
       }).join("")}</div>`;
+    } else if (state.problem) {
+      bodyHTML = `<div class="meanings"><div class="muted">${escapeHTML(state.problem)}</div></div>`;
     } else {
       bodyHTML = `<div class="meanings"><div class="muted">Bu kelime çevrimdışı sözlükte bulunamadı. Vurgu Kelime Defteri'ne kaydedildi.</div></div>`;
     }
 
     const dots = Object.entries(COLORS).map(([key, c]) => `
-      <button class="dot ${hl.color === key ? "selected" : ""}" data-pop-color="${key}" style="background:${c.hex}" title="${c.label}"></button>
+      <button class="dot ${hl.color === key ? "selected" : ""}" data-pop-color="${key}" data-hue="${key}" title="${c.label}"></button>
     `).join("");
 
     return `
-      <div class="popover" style="${computePopoverStyle(state.anchorRect)}">
+      <div class="popover" role="dialog" aria-label="Çeviri">
         <div class="pop-head">
           <div>
             <div class="pop-title" lang="en">${escapeHTML(hl.extractedText)}</div>
             <div class="pop-sub muted">EN → TR</div>
           </div>
-          <button class="close-x" data-action="close-pop">✕</button>
+          <button class="close-x" data-action="close-pop" aria-label="Kapat">✕</button>
         </div>
         ${bodyHTML}
-        <div class="foot">
+        ${hl.id ? `<div class="foot">
           <div class="foot-dots">${dots}</div>
           <button class="trash-btn" data-action="delete-hl">Sil</button>
-        </div>
+        </div>` : ""}
       </div>
     `;
   }
@@ -943,29 +1032,25 @@
   function renderDrawerHTML() {
     if (!state.drawerOpen) return "";
     const itemsHTML = state.highlights.length === 0
-      ? `<div class="muted" style="font-size:13px;padding:12px 0;">Metnin üzerini fosforlu kalemle boyayarak kelime ekleyin.</div>`
-      : state.highlights.slice().reverse().map((h) => {
-          const col = COLORS[h.color] || COLORS.yellow;
-          return `
+      ? `<div class="muted drawer-empty">Metnin üzerini fosforlu kalemle boyayarak kelime ekleyin.</div>`
+      : state.highlights.slice().reverse().map((h) => `
             <div class="vocab-item" data-open-id="${escapeHTML(h.id)}">
-              <div class="vocab-bar" style="background:${col.hex}"></div>
-              <div style="flex:1;min-width:0;">
+              <div class="vocab-bar" data-hue="${escapeHTML(h.color)}"></div>
+              <div class="vocab-text">
                 <div class="vocab-word">${escapeHTML(h.extractedText)}</div>
                 <div class="vocab-tr muted">${escapeHTML(h.turkishSummary || "Sözlükte bulunamadı")}</div>
               </div>
             </div>
-          `;
-        }).join("");
+          `).join("");
 
-    const sideStyle = state.dockRight ? "right:68px;left:auto;" : "left:68px;right:auto;";
     return `
-      <div class="drawer" style="${sideStyle}">
+      <div class="drawer ${state.dockRight ? "right" : "left"}">
         <div class="pop-head">
           <div>
             <div class="pop-title">Kelime Defteri</div>
             <div class="pop-sub muted">${state.highlights.length} kayıt · Bu sayfa</div>
           </div>
-          <button class="close-x" data-action="close-drawer">✕</button>
+          <button class="close-x" data-action="close-drawer" aria-label="Kapat">✕</button>
         </div>
         <div class="drawer-list">${itemsHTML}</div>
       </div>
@@ -979,29 +1064,27 @@
       return;
     }
 
-    const activeCol = COLORS[state.activeColor] || COLORS.yellow;
     const posClass = `${state.dockRight ? "right" : "left"} ${state.collapsed ? "collapsed" : ""}`;
-    const yTransform = `transform: translateY(calc(-50% + ${Math.round(state.offsetY)}px));`;
 
     let railInner = "";
     if (state.collapsed) {
       railInner = `
         <div class="tab-pill" data-action="expand" title="Highlight Toolbar">
-          <span style="font-size:15px;">🖍️</span>
-          <span style="width:10px;height:10px;border-radius:50%;background:${activeCol.hex};display:block;"></span>
+          <span class="pen-icon">🖍️</span>
+          <span class="pill-dot" data-hue="${state.activeColor}"></span>
         </div>
       `;
     } else {
       const colorDots = Object.entries(COLORS).map(([key, c]) => `
-        <button class="dot ${state.activeColor === key ? "selected" : ""}" data-color="${key}" style="background:${c.hex}" title="${c.label}"></button>
+        <button class="dot ${state.activeColor === key ? "selected" : ""}" data-color="${key}" data-hue="${key}" title="${c.label}"></button>
       `).join("");
 
       railInner = `
         <div class="rail" id="drag-rail">
           <button class="paint-btn ${state.painting ? "on" : ""}" data-action="toggle-paint"
             title="${state.painting ? "Kalemi bırak" : "Kalemi seç"}" aria-pressed="${state.painting}"
-            style="${state.painting ? `background:${activeCol.hex}` : ""}">
-            <span style="font-size:16px;">🖍️</span>
+            data-hue="${state.activeColor}">
+            <span class="pen-icon">🖍️</span>
             <span>Kalem</span>
           </button>
           <div class="divider"></div>
@@ -1019,14 +1102,48 @@
     }
 
     uiRoot.innerHTML = `
-      <div class="rail-wrap ${posClass}" id="rail-wrap" style="${yTransform}">
+      <div class="rail-wrap ${posClass}" id="rail-wrap">
         ${railInner}
       </div>
       ${renderDrawerHTML()}
       ${renderPopoverHTML()}
     `;
 
+    placeRail();
+    placePopover(shadow.querySelector(".popover"), state.anchorRect);
     bindUIEvents();
+  }
+
+  function placeRail() {
+    const wrap = shadow.getElementById("rail-wrap");
+    if (!wrap) return;
+    // The screen may have been turned since the toolbar was moved.
+    const limit = Math.max((window.innerHeight - wrap.offsetHeight) / 2 - 8, 0);
+    state.offsetY = Math.min(Math.max(state.offsetY, -limit), limit);
+    wrap.style.transform = `translateY(calc(-50% + ${Math.round(state.offsetY)}px))`;
+  }
+  window.addEventListener("resize", () => {
+    placeRail();
+    placePopover(shadow.querySelector(".popover"), state.anchorRect);
+  });
+
+  /// The toolbar stays where the reader put it, on every page.
+  const PLACE_KEY = "toolbar";
+  async function restorePlace() {
+    try {
+      const { dockRight, offsetY, collapsed, activeColor } = (await api.storage.local.get(PLACE_KEY))[PLACE_KEY] || {};
+      if (typeof dockRight === "boolean") state.dockRight = dockRight;
+      if (Number.isFinite(offsetY)) state.offsetY = offsetY;
+      if (typeof collapsed === "boolean") state.collapsed = collapsed;
+      if (COLORS[activeColor]) state.activeColor = activeColor;
+      renderUI();
+    } catch (_err) {
+      // The default place will do.
+    }
+  }
+  function savePlace() {
+    const { dockRight, offsetY, collapsed, activeColor } = state;
+    Promise.resolve(api.storage.local.set({ [PLACE_KEY]: { dockRight, offsetY, collapsed, activeColor } })).catch(() => {});
   }
 
   function bindUIEvents() {
@@ -1037,15 +1154,17 @@
         if (act === "toggle-paint") {
           state.painting = !state.painting;
           pencilSeen = false;
-          state.selected = null;
+          closeCard();
           renderUI();
         } else if (act === "collapse") {
           state.collapsed = true;
           state.drawerOpen = false;
           renderUI();
+          savePlace();
         } else if (act === "expand") {
           state.collapsed = false;
           renderUI();
+          savePlace();
         } else if (act === "toggle-drawer") {
           state.drawerOpen = !state.drawerOpen;
           state.selected = null;
@@ -1054,9 +1173,7 @@
           state.drawerOpen = false;
           renderUI();
         } else if (act === "close-pop") {
-          state.selected = null;
-          state.selectedLookup = null;
-          renderUI();
+          closeCard();
         } else if (act === "delete-hl" && state.selected) {
           removeHighlight(state.selected);
         }
@@ -1069,6 +1186,7 @@
         state.activeColor = dot.getAttribute("data-color") || "yellow";
         state.painting = true;
         renderUI();
+        savePlace();
       });
     });
 
@@ -1089,41 +1207,57 @@
       });
     });
 
-    // Vertical & left/right edge drag for the floating toolbar
-    const wrap = shadow.getElementById("rail-wrap");
-    if (wrap) {
-      let startX = 0, startY = 0, baseY = state.offsetY, moved = false;
-      wrap.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button")) return;
-        startX = e.clientX;
-        startY = e.clientY;
-        baseY = state.offsetY;
-        moved = false;
-        const onMove = (ev) => {
-          const dy = ev.clientY - startY;
-          const dx = ev.clientX - startX;
-          if (Math.hypot(dx, dy) > 6) moved = true;
-          if (!moved) return;
-          const limit = Math.max(window.innerHeight / 2 - 150, 40);
-          state.offsetY = Math.min(Math.max(baseY + dy, -limit), limit);
-          wrap.style.transform = `translateY(calc(-50% + ${Math.round(state.offsetY)}px))`;
-        };
-        const onUp = (ev) => {
-          window.removeEventListener("pointermove", onMove);
-          window.removeEventListener("pointerup", onUp);
-          if (moved) {
-            const dx = ev.clientX - startX;
-            if (Math.abs(dx) > 90) {
-              state.dockRight = ev.clientX > window.innerWidth / 2;
-            }
-            renderUI();
-          }
-        };
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-      });
-    }
+    bindDragging(shadow.getElementById("rail-wrap"));
   }
+
+  /// Moves the toolbar up and down and to the other edge. It is nearly all buttons, so a drag
+  /// may start on one; the button is then not pressed.
+  function bindDragging(wrap) {
+    if (!wrap) return;
+    wrap.addEventListener("pointerdown", (down) => {
+      if (down.button > 0) return;
+      const baseY = state.offsetY;
+      let moved = false;
+      const move = (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        moved ||= Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 8;
+        if (!moved) return;
+        state.offsetY = baseY + e.clientY - down.clientY;
+        placeRail();
+      };
+      const end = (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        if (!moved) return;
+        if (e.type === "pointerup" && Math.abs(e.clientX - down.clientX) > 90) {
+          state.dockRight = e.clientX > window.innerWidth / 2;
+        }
+        const swallow = (click) => { click.stopPropagation(); click.preventDefault(); };
+        wrap.addEventListener("click", swallow, { capture: true, once: true });
+        // After the click that may follow, which must still find this toolbar.
+        setTimeout(renderUI, 50);
+        savePlace();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    });
+  }
+
+  // A press elsewhere on the page, or Escape, closes the card.
+  document.addEventListener("pointerdown", (e) => {
+    if (state.selected && !e.composedPath().includes(host)) closeCard();
+  }, true);
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.isComposing || !(state.selected || state.drawerOpen || state.painting)) return;
+    if (state.selected) return closeCard();
+    if (state.drawerOpen) state.drawerOpen = false;
+    else state.painting = false;
+    cancelStroke();
+    renderUI();
+  }, true);
 
   // Listen to popup toggle messages
   api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -1137,45 +1271,60 @@
     }
   });
 
+  /// Loads the page's highlights; false when another document was opened meanwhile.
   async function openDocument() {
-    state.highlights = [];
-    state.anchors = {};
-    state.selected = null;
-    state.documentID = "";
-    const resp = await sendNative("loadPage", { url: currentURL() });
-    if (resp && resp.ok) {
+    const url = currentURL();
+    Object.assign(state, { highlights: [], anchors: {}, documentID: "" });
+    closeCard();
+    const resp = await sendNative("loadPage", { url });
+    if (url !== currentURL()) return false;
+    if (resp.ok) {
       state.documentID = resp.documentID || "";
       // Keep anything painted while the saved highlights were still loading.
-      const painted = { list: state.highlights, anchors: state.anchors };
+      const painted = state.anchors;
       await loadAnchors();
-      Object.assign(state.anchors, painted.anchors);
+      if (url !== currentURL()) return false;
+      Object.assign(state.anchors, painted);
       const saved = Array.isArray(resp.highlights) ? resp.highlights : [];
       const savedIDs = new Set(saved.map((h) => h.id));
-      state.highlights = saved.concat(painted.list.filter((h) => !savedIDs.has(h.id)));
+      state.highlights = saved.concat(state.highlights.filter((h) => !savedIDs.has(h.id)));
     }
     renderUI();
+    return true;
+  }
+
+  async function openPage() {
+    if (!(await openDocument())) return;
+    const url = currentURL();
+    restoreMarks("");
+    // Pages that fill in their article after load.
+    if (state.highlights.length) {
+      for (const delay of [1500, 4000]) setTimeout(() => url === currentURL() && restoreMarks(""), delay);
+    }
   }
 
   // Show the toolbar at once; saved highlights follow when the dictionary side answers.
   renderUI();
+  restorePlace();
   if (isViewer) {
     window.addEventListener("highlight:document", async (e) => {
       state.pageURL = e.detail.url;
       state.pageTitle = e.detail.title;
-      await openDocument();
+      if (!(await openDocument())) return;
       document.querySelectorAll("[data-hl-scope]").forEach((el) => {
         restoreMarks(el.getAttribute("data-hl-scope"));
       });
     });
     window.addEventListener("highlight:scope-ready", (e) => restoreMarks(e.detail.scope));
   } else {
-    openDocument().then(() => {
-      restoreMarks("");
-      // Pages that fill in their article after load.
-      if (state.highlights.length) {
-        setTimeout(() => restoreMarks(""), 1500);
-        setTimeout(() => restoreMarks(""), 4000);
-      }
-    });
+    openPage();
+    // Sites that change the address without loading a page give no sign of it here.
+    let shown = location.href.replace(/#.*$/, "");
+    setInterval(() => {
+      const address = location.href.replace(/#.*$/, "");
+      if (address === shown) return;
+      shown = address;
+      openPage();
+    }, 1000);
   }
 })();

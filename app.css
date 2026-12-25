@@ -1,0 +1,90 @@
+/* The start screen; an open PDF is styled by viewer.css. */
+#file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.at-start #message, .at-start #password, .at-start #pages, .at-start #back { display: none; }
+body:not(.at-start) #start { display: none; }
+
+#start { max-width: 640px; margin: 0 auto; padding: 24px 18px 48px; font-size: 16px; line-height: 1.5; }
+#start h2 { margin: 32px 0 10px; font-size: 20px; }
+#start ul { margin: 0; padding: 0; list-style: none; }
+#start a { color: #007aff; }
+.muted { opacity: .7; font-size: 14px; }
+.note { margin: 0 0 20px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 214, 64, .28); font-size: 15px; }
+
+#open {
+  display: block;
+  padding: 18px;
+  border-radius: 16px;
+  /* Dark enough for white text. */
+  background: #0067d6;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+#file-input:focus-visible ~ #start #open { outline: 3px solid #ffd640; outline-offset: 2px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--bar);
+}
+.row > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row button, .copy button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.row .open-document { padding: 6px 0; text-align: left; }
+.row .delete { color: #d70015; font-size: 14px; }
+@media (prefers-color-scheme: dark) {
+  .row .delete { color: #ff6961; }
+  #start a { color: #4da3ff; }
+}
+.row small { display: block; opacity: .7; }
+
+#word-search {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bar);
+  color: inherit;
+  font: 16px -apple-system, sans-serif;
+}
+
+#toolbar-help { margin-top: 32px; padding: 12px 16px; border-radius: 12px; background: var(--bar); }
+#toolbar-help summary { font-weight: 600; cursor: pointer; }
+#toolbar-help ol { padding-left: 1.3em; }
+#toolbar-help li { margin-bottom: 10px; }
+.copy { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; user-select: all; -webkit-user-select: all; }
+.copy button { background: rgba(120, 120, 128, .16); }
+
+#notice {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 24px;
+  z-index: 2147483647;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(28, 28, 30, .94);
+  color: #fff;
+  text-align: center;
+}

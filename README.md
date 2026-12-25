@@ -4,6 +4,7 @@ Highlight is an iOS & iPadOS English–Turkish study companion built around a **
 
 - **Safari Web Extension (`HighlightSafariExtension`):** Injects an edge-docked floating highlighter toolbar and freehand `<canvas>` brush onto any web article in Safari. Paint over a word or phrase with a finger or Apple Pencil to look it up in the offline EN–TR dictionary and save it to your vocabulary list. PDF links open in the extension's own viewer, because Safari does not let extensions draw over its built-in one.
 - **Chrome Extension:** The same toolbar and PDF viewer for Chrome on a computer, with the dictionary bundled in.
+- **Web app and userscript:** The PDF viewer as a web page to put on the Home Screen of an iPhone or iPad, and the toolbar as a script for the free [Userscripts](https://github.com/quoid/userscripts) app in Safari. Neither needs Xcode or an Apple developer account, and neither expires.
 - **System-Wide Action Extension (`HighlightActionExtension` — *"Highlight ile Boya"*):** Opens over any PDF, article URL, or selected text from the iOS/iPadOS Share Sheet (Files, Books, Chrome, Mail, WhatsApp) with the same floating side toolbar and freehand highlighter layer—no library import needed.
 - **Universal iPhone & iPad App (`Highlight`):** Collects all words painted across Safari and PDF overlays via the shared App Group (`group.com.poyrazpala.highlight`) for search, flashcard review, CSV export, and optional in-place PDF reading.
 
@@ -24,7 +25,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for design details.
 Packages/HighlightCore/   Swift package with shared logic and Swift Testing coverage
 App/                      iPadOS SwiftUI app; App/project.yml is the XcodeGen spec
 App/SafariExtension/      Toolbar and PDF viewer, shared by the Safari and Chrome extensions
-ChromeExtension/          Chrome's manifest and its dictionary/storage backend
+ChromeExtension/          Chrome's manifest and the dictionary/storage backend in JavaScript
+WebApp/                   Start screen, storage and offline support of the web app
+UserScript/               What the toolbar needs to run in the Userscripts app
 Resources/en_tr.sqlite    Offline EN–TR SQLite dictionary bundled with the app
 tools/                    Dictionary builder (build_dict.py), its curated entries and tests
 extension-tests/          Tests of the toolbar, PDF viewer, lookup and storage, in WebKit and Chromium
@@ -142,6 +145,19 @@ python3 tools/build_chrome_extension.py
 ```
 
 Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select `build/chrome-extension`. To paint PDFs stored on your computer, also turn on **Allow access to file URLs** in the extension's details.
+
+### 6. Web app and userscript for iPhone and iPad
+
+```sh
+python3 tools/build_web_app.py --base-url https://poyrazpala.github.io/highlight/
+```
+
+`build/web-app` is then a folder of static files for that address.
+
+- **Web app:** open the address in Safari, choose **Share → Add to Home Screen**, and open it from there. It keeps itself, the dictionary and the opened PDFs on the device and works offline after the first visit. Web pages may not read other sites' PDFs, so a PDF from the web has to be saved to Files first.
+- **Userscript:** the start screen explains how to add `highlight.user.js` to the Userscripts app. The script downloads the parts of the dictionary it needs from the same address, so it needs a network. Its highlights are stored by the Userscripts app, apart from those of the web app.
+
+Raise `VERSION` in `tools/build_web_app.py` with every release; Userscripts updates only to a higher version.
 
 ## Status
 

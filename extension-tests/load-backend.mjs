@@ -8,14 +8,17 @@ import vm from "node:vm";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function buildExtension() {
-  const directory = mkdtempSync(path.join(tmpdir(), "highlight-extension-"));
-  const output = path.join(directory, "extension");
-  execFileSync("python3", [path.join(root, "tools/build_chrome_extension.py"), "--output", output]);
+function build(tool) {
+  const directory = mkdtempSync(path.join(tmpdir(), "highlight-build-"));
+  const output = path.join(directory, "output");
+  execFileSync("python3", ["-B", path.join(root, "tools", tool), "--output", output]);
   return { output, remove: () => rmSync(directory, { recursive: true, force: true }) };
 }
+export const buildExtension = () => build("build_chrome_extension.py");
+export const buildWebApp = () => build("build_web_app.py");
 
-export function loadBackend(extension, { fetch } = {}) {
+/// `parts` supplies the dictionary piecemeal, as the userscript does.
+export function loadBackend(extension, { fetch, parts } = {}) {
   const stored = new Map();
   const chrome = {
     runtime: { getURL: (name) => name },
@@ -28,7 +31,7 @@ export function loadBackend(extension, { fetch } = {}) {
     }
   };
   const readFile = async (name) => ({ json: async () => JSON.parse(readFileSync(path.join(extension, name), "utf8")) });
-  const context = vm.createContext({ chrome, crypto, fetch: fetch || readFile });
+  const context = vm.createContext({ chrome, crypto, fetch: fetch || readFile, highlightDictionaryParts: parts });
   vm.runInContext(readFileSync(path.join(extension, "backend.js"), "utf8"), context);
   return { send: context.highlightBackend, stored };
 }

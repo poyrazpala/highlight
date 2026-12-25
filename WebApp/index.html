@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr" data-highlight-app>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Highlight</title>
+  <meta name="description" content="PDF'te kalemle boyadığın İngilizce kelimenin Türkçesini gösterir. Çevrimdışı çalışır." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="app-icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="app-icons/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Highlight" />
+  <meta name="theme-color" content="#fafafc" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#2c2c2e" media="(prefers-color-scheme: dark)" />
+  <link rel="stylesheet" href="viewer.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body class="at-start">
+  <input id="file-input" type="file" accept="application/pdf,.pdf" aria-label="PDF dosyası aç" />
+  <header>
+    <button id="back" type="button" aria-label="Başlangıca dön">‹ Geri</button>
+    <span id="title">Highlight</span>
+    <span id="page-label"></span>
+    <button id="zoom-out" type="button" aria-label="Uzaklaştır" hidden>−</button>
+    <button id="zoom-in" type="button" aria-label="Yakınlaştır" hidden>+</button>
+    <a id="original" hidden></a>
+  </header>
+  <p id="message" role="status"></p>
+  <form id="password" hidden>
+    <input type="password" aria-label="PDF şifresi" autocomplete="off" required />
+    <button type="submit">Aç</button>
+  </form>
+  <main id="pages"></main>
+
+  <div id="start">
+    <p id="install" class="note" hidden>
+      Uygulama gibi kullanmak için önce Safari'de <b>Paylaş → Ana Ekrana Ekle</b> de, sonra ana ekrandan aç.
+      Burada açtığın PDF'ler ve kelimeler ana ekrandaki uygulamaya taşınmaz.
+    </p>
+
+    <label id="open" for="file-input">PDF aç</label>
+    <p class="muted">Sağdaki kalemi seç, kelimenin üstünü boya. Türkçesi hemen görünür.</p>
+
+    <section id="documents" hidden>
+      <h2>Son açılanlar</h2>
+      <ul></ul>
+    </section>
+
+    <section id="words">
+      <h2>Kelime Defteri <span id="word-count" class="muted"></span></h2>
+      <input id="word-search" type="search" placeholder="Kelime ara" aria-label="Kelime Defteri'nde ara" hidden />
+      <ul></ul>
+      <p id="no-words" class="muted">Boyadığın kelimeler burada toplanır.</p>
+    </section>
+
+    <details id="toolbar-help">
+      <summary>Safari'de her sitede kullan</summary>
+      <ol>
+        <li>App Store'dan ücretsiz <a href="https://apps.apple.com/app/userscripts/id1463298887" target="_blank" rel="noopener">Userscripts</a> uygulamasını kur ve bir kez aç.</li>
+        <li><b>Ayarlar → Uygulamalar → Safari → Uzantılar → Userscripts</b> bölümünde uzantıyı aç, "Tüm Web Siteleri" için <b>İzin Ver</b>'i seç.</li>
+        <li>Aşağıdaki adresi kopyalayıp <b>Safari'de</b> aç. Kod dolu bir sayfa görünecek.
+          <span class="copy"><code id="script-address"></code><button id="copy" type="button">Kopyala</button></span></li>
+        <li>Adres çubuğundaki uzantı düğmesine dokun, <b>Userscripts</b>'i seç ve çıkan kurulum önerisini onayla.</li>
+        <li>İngilizce bir sayfa aç. Kalem sağ kenarda görünür.</li>
+      </ol>
+      <p class="muted">Sitelerde boyadığın kelimeler o sayfanın araç çubuğunda durur, buradaki deftere gelmez. Çeviri için internet gerekir.
+        Safari'de açık olan bir PDF'i boyamak için onu <b>Paylaş → Dosyalar'a Kaydet</b> ile kaydedip buradan aç.</p>
+    </details>
+
+    <p class="muted"><a href="licenses.html">Kaynaklar ve lisanslar</a></p>
+  </div>
+
+  <p id="notice" role="status" hidden></p>
+
+  <script src="web-api.js"></script>
+  <script src="backend.js"></script>
+  <script src="content.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

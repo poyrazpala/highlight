@@ -134,9 +134,9 @@ function askPassword(answer, wrong) {
   };
 }
 
-/// Shows the PDF whose bytes `read` delivers, in place of the one shown or still loading.
-async function open(read, { url, title, startPage = 1 }) {
-  const token = ++openCount;
+/// Puts away the PDF shown or still loading.
+function reset() {
+  openCount++;
   observer.disconnect();
   pages.forEach(clear);
   pages = [];
@@ -147,6 +147,13 @@ async function open(read, { url, title, startPage = 1 }) {
   $("password").hidden = true;
   $("zoom-in").hidden = $("zoom-out").hidden = true;
   $("page-label").textContent = "";
+}
+
+/// Shows the PDF whose bytes `read` delivers, in place of the one shown or still loading.
+async function open(read, { url, title, startPage = 1, file }) {
+  reset();
+  const token = openCount;
+  window.dispatchEvent(new CustomEvent("highlight:opening"));
   $("title").textContent = document.title = title;
   showMessage("PDF yükleniyor…");
 
@@ -197,7 +204,7 @@ async function open(read, { url, title, startPage = 1 }) {
   pages.forEach(layout);
   window.scrollTo(0, 0);
   if (startPage > 1) (pages.find((p) => p.number >= startPage) || pages.at(-1)).el.scrollIntoView();
-  window.dispatchEvent(new CustomEvent("highlight:document", { detail: { url, title } }));
+  window.dispatchEvent(new CustomEvent("highlight:document", { detail: { url, title, file } }));
   pages.forEach((entry) => observer.observe(entry.el));
   updatePageLabel();
   $("zoom-in").hidden = $("zoom-out").hidden = false;
@@ -238,20 +245,37 @@ function openAddress(address) {
   }, { url: bare, title: fileNameIn(url).replace(/\.pdf$/i, ""), startPage });
 }
 
-$("file-input").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+/// Not a web address: it only identifies the file, so its highlights are found again.
+export function addressOf({ name, size }) {
+  return `highlight-file:///${encodeURIComponent(name)}?size=${size}`;
+}
+
+export function openFile(file, startPage) {
   $("original").hidden = true;
-  open(async () => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    // Emptied so that the same file can be picked again, but only once it has been read.
-    e.target.value = "";
-    return bytes;
-  }, {
-    // Not a web address: it only identifies the file, so its highlights are found again.
-    url: `highlight-file:///${encodeURIComponent(file.name)}?size=${file.size}`,
-    title: file.name.replace(/\.pdf$/i, "")
+  return open(async () => new Uint8Array(await file.arrayBuffer()), {
+    url: addressOf(file),
+    title: file.name.replace(/\.pdf$/i, ""),
+    startPage,
+    file
   });
+}
+
+export function closeDocument() {
+  reset();
+  showMessage("");
+  window.dispatchEvent(new CustomEvent("highlight:closed"));
+}
+
+/// The number of the page in the middle of the window; 0 while no PDF is open.
+export function currentPageNumber() {
+  return pages.length ? currentPage().number : 0;
+}
+
+// Emptied so that the same file can be picked again, but only when the picker opens: until
+// then the chosen file must stay readable.
+$("file-input").addEventListener("click", (e) => { e.target.value = ""; });
+$("file-input").addEventListener("change", (e) => {
+  if (e.target.files[0]) openFile(e.target.files[0]);
 });
 $("zoom-in").addEventListener("click", () => setZoom(zoom * 1.25));
 $("zoom-out").addEventListener("click", () => setZoom(zoom / 1.25));

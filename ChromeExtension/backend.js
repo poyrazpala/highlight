@@ -18,6 +18,29 @@
     return dictionary;
   }
 
+  /// Runs `search` on the dictionary. The userscript (UserScript/) cannot carry the whole of it
+  /// into every web page and supplies it in parts: the search is then repeated with the parts
+  /// it turned out to need, until it gets by with those at hand.
+  const parts = new Map();
+  async function withDictionary(search) {
+    const source = globalThis.highlightDictionaryParts;
+    if (!source) return search(await loadDictionary());
+    for (;;) {
+      const missing = new Set();
+      const result = search({
+        get(key) {
+          const name = source.nameFor(key);
+          if (name && !parts.has(name)) missing.add(name);
+          return parts.get(name)?.get(key);
+        }
+      });
+      if (missing.size === 0) return result;
+      await Promise.all([...missing].map(async (name) => {
+        parts.set(name, new Map(Object.entries(await source.load(name))));
+      }));
+    }
+  }
+
   /// The key text is looked up by: one case, one kind of apostrophe, hyphen and space, no
   /// punctuation around it. `lineBreakHyphen` replaces a hyphen at the end of a line.
   function normalize(raw, lineBreakHyphen = "") {
@@ -133,8 +156,11 @@
     return (withoutArticles.length ? withoutArticles : listed).slice(0, MAX_LISTED_WORDS);
   }
 
-  async function lookup(rawText) {
-    const dict = await loadDictionary();
+  function lookup(rawText) {
+    return withDictionary((dict) => search(dict, rawText));
+  }
+
+  function search(dict, rawText) {
     const joined = normalize(rawText);
     const hyphenated = normalize(rawText, "-");
 

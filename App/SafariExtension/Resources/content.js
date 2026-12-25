@@ -15,7 +15,9 @@
 
   // The bundled PDF viewer loads this same script as an extension page. It announces the
   // open document (and every page it renders) through window events.
-  const isViewer = location.protocol.endsWith("-extension:");
+  // So does the web app (WebApp/), whose start screen has nothing to paint.
+  const isWebApp = document.documentElement.hasAttribute("data-highlight-app");
+  const isViewer = location.protocol.endsWith("-extension:") || isWebApp;
 
   const COLORS = {
     yellow: { hex: "#FFD640", rgba: "rgba(255, 214, 64, 0.38)", label: "Sarı" },
@@ -25,7 +27,7 @@
   };
 
   const state = {
-    visible: true,
+    visible: !isWebApp,
     collapsed: false,
     painting: false,
     dockRight: true,
@@ -1355,12 +1357,21 @@
     window.addEventListener("highlight:document", async (e) => {
       state.pageURL = e.detail.url;
       state.pageTitle = e.detail.title;
+      if (isWebApp) state.visible = true;
       if (!(await openDocument())) return;
       document.querySelectorAll("[data-hl-scope]").forEach((el) => {
         restoreMarks(el.getAttribute("data-hl-scope"));
       });
     });
     window.addEventListener("highlight:scope-ready", (e) => restoreMarks(e.detail.scope));
+    if (isWebApp) {
+      window.addEventListener("highlight:closed", () => {
+        Object.assign(state, { visible: false, painting: false, drawerOpen: false, pageURL: "" });
+        cancelStroke();
+        closeCard();
+        renderUI();
+      });
+    }
   } else {
     openPage();
     // Sites that change the address without loading a page give no sign of it here.

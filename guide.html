@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Highlight nasıl kurulur?</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="app-icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="app-icons/icon-180.png" />
+  <link rel="stylesheet" href="guide.css" />
+</head>
+<body>
+  <p><a href="./">‹ Highlight'a dön</a></p>
+  <h1>Nasıl kurulur?</h1>
+  <p>Highlight'ın iki parçası var. İkisi de ücretsiz, birini kurup öbürünü kurmasan da olur.</p>
+  <nav>
+    <a href="#pdf"><b>PDF okumak için</b><span>1 dakika. Önce bunu kur.</span></a>
+    <a href="#safari"><b>Safari'de sitelerde kullanmak için</b><span>5 dakika, bir kez yapılır.</span></a>
+    <a href="#sorun"><b>Bir şey çalışmıyor</b><span>Sık takılınan yerler.</span></a>
+  </nav>
+
+  <section id="pdf">
+    <h2>PDF okumak için</h2>
+    <ol>
+      <li>
+        <h3>Bu siteyi Safari'de aç</h3>
+        <p>WhatsApp'tan ya da başka bir uygulamadan geldiysen sayfa onun içinde açılmış olabilir. O zaman pusula simgesine dokunup Safari'ye geç.</p>
+      </li>
+      <li>
+        <h3>Ana ekrana ekle</h3>
+        <p><b>Paylaş</b> düğmesine dokun: içinden yukarı ok çıkan kare. iOS 26'da önce sağ alttaki <b>üç noktaya (…)</b> dokunman gerekebilir. Listeyi aşağı kaydır, <b>Ana Ekrana Ekle</b>'yi, sonra <b>Ekle</b>'yi seç.</p>
+      </li>
+      <li>
+        <h3>Ana ekrandaki Highlight simgesinden aç</h3>
+        <p>İlk açılışta internetin açık olsun ve yarım dakika bekle: sözlük telefona iniyor. Sonra internetsiz de çalışır.</p>
+      </li>
+      <li>
+        <h3>PDF seç ve boya</h3>
+        <p><b>PDF aç</b>'a dokunup PDF'ini seç. Sağdaki <b>Kalem</b>'e dokun, parmağınla ya da Apple Pencil ile bir kelimenin üstünü boya. Türkçesi hemen çıkar.</p>
+        <p class="tip">Kalem seçiliyken sayfayı iki parmakla kaydır. Tek parmakla kaydırmak için Kalem'e yeniden dokunup bırak.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="safari">
+    <h2>Safari'de sitelerde kullanmak için</h2>
+    <p>Safari'ye kalemi, App Store'daki ücretsiz <b>Userscripts</b> uygulaması ekliyor. Onu kurup içine Highlight'ın kodunu koyacağız. Kod yazmayacaksın.</p>
+    <ol>
+      <li>
+        <h3>Userscripts'i kur</h3>
+        <p><a class="button" href="https://apps.apple.com/app/userscripts/id1463298887" target="_blank" rel="noopener">App Store'da aç</a></p>
+        <p>Kurulunca <b>bir kez aç</b>, sonra kapatabilirsin. Açmazsan Safari onu görmez.</p>
+      </li>
+      <li>
+        <h3>Safari'de izin ver</h3>
+        <p>iPhone'un <b>Ayarlar</b> uygulamasını aç ve sırayla şunlara dokun:</p>
+        <p class="path"><span>Uygulamalar</span><span>Safari</span><span>Uzantılar</span><span>Userscripts</span></p>
+        <p><b>Uygulamalar</b>, Ayarlar'ın en altında. iOS 17'de o yok, <b>Safari</b> doğrudan Ayarlar listesinde.</p>
+        <p>Burada iki şey yap:</p>
+        <ul>
+          <li><b>Uzantıya İzin Ver</b> anahtarını aç.</li>
+          <li>Altındaki izinlerde <b>Tüm Web Siteleri</b>'ne dokun ve <b>İzin Ver</b>'i seç. Bunu atlarsan kalem sitelerde çıkmaz.</li>
+        </ul>
+      </li>
+      <li>
+        <h3>Kod sayfasını Safari'de aç</h3>
+        <p id="open-script"><a class="button" href="highlight.user.js" target="_blank">Kod sayfasını aç</a></p>
+        <p id="copy-script" hidden>Ana ekrandaki uygulamadasın, bu adım Safari'de yapılmalı. Adresi kopyala, Safari'yi aç, adres çubuğuna yapıştır:</p>
+        <p class="copy"><code id="script-address"></code><button id="copy" type="button">Kopyala</button></p>
+        <p id="copied" role="status"></p>
+        <p>Ekran anlamsız harf ve sayılarla dolacak. <b>Doğru yerdesin</b>, hiçbirini okuman gerekmiyor. Sayfa yeni sekmede açılır, bu anlatım öbür sekmede durur.</p>
+      </li>
+      <li>
+        <h3>Userscripts'i Safari'nin içinden aç</h3>
+        <p>Kod sayfası açıkken adres çubuğunun <b>içinde, en soldaki</b> küçük simgeye dokun. Adresin yazısına değil, simgeye.</p>
+        <svg class="picture" viewBox="0 0 340 120" role="img" aria-label="iPhone'da adres çubuğu ekranın altındadır. Dokunulacak simge çubuğun içinde, adresin solundadır.">
+          <rect class="screen" x="1" y="1" width="338" height="118" rx="18"/>
+          <circle class="bar" cx="36" cy="72" r="20"/><path class="line" d="M40 64l-8 8 8 8"/>
+          <rect class="bar" x="66" y="52" width="208" height="40" rx="20"/>
+          <rect class="line" x="82" y="64" width="16" height="11" rx="2"/><path class="line" d="M82 80h16M82 84h10"/>
+          <text x="112" y="77">poyrazpala.github.io</text>
+          <circle class="bar" cx="304" cy="72" r="20"/><text x="304" y="75" text-anchor="middle">•••</text>
+          <circle class="target" cx="90" cy="73" r="19"/>
+          <path class="arrow" d="M90 22v24M84 40l6 7 6-7"/><text class="strong" x="104" y="30">Buna dokun</text>
+        </svg>
+        <p>iPhone'da çubuk ekranın <b>altında</b>, eski sürümlerde simge <b>AA</b> olabilir. iPad'de adres çubuğunun yanındaki <b>yapboz parçası</b>.</p>
+        <p>Açılan menüde <b>Userscripts</b>'e dokun, gerekirse aşağı kaydır. Orada yoksa çubuğun sağındaki <b>üç noktaya (•••)</b> dokunup <b>Uzantılar</b>'a bak.</p>
+      </li>
+      <li>
+        <h3>Install'a bas</h3>
+        <p>Userscripts penceresi İngilizce açılır. Üstte renkli bir şerit göreceksin:</p>
+        <svg class="picture" viewBox="0 0 340 190" role="img" aria-label="Userscripts penceresinde önce Tap to install yazısına, sonra Install düğmesine basılır.">
+          <rect class="panel" x="1" y="1" width="338" height="188" rx="18"/>
+          <text class="light strong" x="170" y="28" text-anchor="middle">Userscripts</text>
+          <rect class="found" x="1" y="44" width="338" height="34"/>
+          <text class="dark strong" x="170" y="66" text-anchor="middle">Userscript Detected: Tap to install</text>
+          <text class="light" x="20" y="104">1. Bu şeride dokun</text>
+          <text class="light" x="20" y="126">2. Çıkan sayfanın altında Install'a bas</text>
+          <rect class="cancel" x="20" y="142" width="142" height="34" rx="8"/><text class="light" x="91" y="164" text-anchor="middle">Cancel</text>
+          <rect class="install" x="178" y="142" width="142" height="34" rx="8"/><text class="light strong" x="249" y="164" text-anchor="middle">Install</text>
+        </svg>
+        <p>Şerit yeşile dönüp <b>Userscript Installed</b> yazınca kurulum bitti. Listede "Highlight" değil "Demo user script" görmen normal.</p>
+      </li>
+      <li>
+        <h3>Bir sitede dene</h3>
+        <p>Safari'de İngilizce bir sayfa aç, örneğin <a href="https://en.wikipedia.org/wiki/Coffee" target="_blank" rel="noopener">Wikipedia'daki Coffee sayfası</a>. Önceden açık olan sayfaları <b>yenile</b>.</p>
+        <p>Sağ kenarda kalem çıkar. <b>Kalem</b>'e dokun, bir kelimeyi boya. Türkçesi altta açılır. Sitelerde çeviri için internet gerekir.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="sorun">
+    <h2>Bir şey çalışmıyor</h2>
+    <details>
+      <summary>Sitelerde kalem hiç çıkmıyor</summary>
+      <ul>
+        <li>Sayfayı yenile. Kalem, kurulumdan önce açılmış sayfalara gelmez.</li>
+        <li>Ayarlar → Uygulamalar → Safari → Uzantılar → Userscripts'te <b>Tüm Web Siteleri</b> için <b>İzin Ver</b> seçili mi bak.</li>
+        <li>O sitedeyken Userscripts penceresini aç. Listede <b>Highlight</b> soluksa üstüne dokunup aç. Sağ üstteki anahtar da açık olmalı.</li>
+        <li>Highlight'ın kendi sitesinde kalem bilerek çıkmaz, başka bir sitede dene.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>"Sözlüğe ulaşılamadı" yazıyor</summary>
+      <ul>
+        <li>Sitelerde çeviri için internet gerekir, bağlantını kontrol edip sayfayı yenile.</li>
+        <li>Kodun eski olabilir: <a href="#safari">3. adımdaki</a> kod sayfasını aç, <b>yenile</b>, Userscripts penceresinde <b>Tap to re-install</b>'a, sonra <b>Install</b>'a bas.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Safari'de Userscripts'i bulamıyorum</summary>
+      <ul>
+        <li>Userscripts uygulamasını ana ekrandan bir kez aç, sonra Safari'ye dön.</li>
+        <li>Ayarlar'da uzantının anahtarı açık mı bak (2. adım).</li>
+        <li>Olmazsa dosyayı elle koy: kod sayfası açıkken <b>Paylaş → Dosyalar'a Kaydet</b> de, <b>iPhone'umda → Userscripts</b> klasörünü seç. Dosyanın adı <code>highlight.user.js</code> olarak kalmalı.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Safari'de açtığım PDF'te kalem yok</summary>
+      <p>Safari, PDF'lerin üstünde hiçbir uzantıyı çalıştırmıyor. PDF açıkken <b>Paylaş → Dosyalar'a Kaydet</b> de, sonra ana ekrandaki Highlight'tan aç.</p>
+    </details>
+    <details>
+      <summary>PDF açılıyor ama kelimeler boyanmıyor</summary>
+      <p>Taranmış PDF'lerde sayfa bir fotoğraftır, içinde yazı yoktur. O PDF'lerde Highlight kelimeleri okuyamaz.</p>
+    </details>
+    <details>
+      <summary>Kelimelerim nerede?</summary>
+      <p>PDF'te boyadıkların Highlight'ın başlangıç ekranındaki <b>Kelime Defteri</b>'nde. Sitelerde boyadıkların o sayfanın araç çubuğundaki kitap simgesinde, deftere gelmez. Hepsi yalnızca senin telefonunda durur. Ana ekrandaki Highlight simgesini silersen defterdeki kelimeler ve PDF'ler de silinir.</p>
+    </details>
+  </section>
+
+  <p><a href="./">‹ Highlight'a dön</a></p>
+  <script src="guide.js"></script>
+</body>
+</html>

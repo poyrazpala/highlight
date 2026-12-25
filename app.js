@@ -179,17 +179,6 @@ window.addEventListener("scroll", () => {
 
 $("word-search").addEventListener("input", drawWords);
 
-const scriptAddress = new URL("highlight.user.js", document.baseURI).href;
-$("script-address").textContent = scriptAddress;
-$("copy").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(scriptAddress);
-    notify("Adres kopyalandı. Safari'de adres çubuğuna yapıştır.");
-  } catch (_error) {
-    notify("Kopyalanamadı. Adrese basılı tutup kopyala.");
-  }
-});
-
 // Safari says whether the app was opened from the Home Screen; a Mac, without touch, has none.
 $("install").hidden = navigator.standalone !== false || navigator.maxTouchPoints === 0;
 

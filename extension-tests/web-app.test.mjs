@@ -190,6 +190,27 @@ for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
       assert.match((await rows("documents"))[0], /^<img src=x/);
     });
 
+    test("explains the setup, in Safari and from the Home Screen", async () => {
+      for (const [width, standalone] of [[320, false], [390, true], [1024, false]]) {
+        await open({
+          viewport: { width, height: 800 },
+          prepare: `Object.defineProperty(navigator, "standalone", { value: ${standalone} })`
+        });
+        await page.locator("#guide a").first().click();
+        await page.locator("#safari").waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${width} px`);
+        // The script cannot be added from the Home Screen app, only its address copied.
+        assert.equal(await page.locator("#open-script").isVisible(), !standalone);
+        assert.equal(await page.locator("#copy-script").isVisible(), standalone);
+        assert.equal(await page.locator("#script-address").innerText(), new URL("highlight.user.js", site.address).href);
+        const broken = await page.evaluate(() => [...document.querySelectorAll("a[href^='#']")].filter((a) => !document.querySelector(a.hash)).length);
+        assert.equal(broken, 0);
+        await page.locator("a", { hasText: "Highlight'a dön" }).first().click();
+        await page.locator("#start").waitFor();
+      }
+      assert.deepEqual(page.errors, []);
+    });
+
     test("has every file that it names", async () => {
       await open();
       const named = await page.evaluate(async () => {

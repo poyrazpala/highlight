@@ -155,7 +155,7 @@ python3 tools/build_web_app.py --base-url https://poyrazpala.github.io/highlight
 `build/web-app` is then a folder of static files for that address.
 
 - **Web app:** open the address in Safari, choose **Share → Add to Home Screen**, and open it from there. It keeps itself, the dictionary and the opened PDFs on the device and works offline after the first visit. Web pages may not read other sites' PDFs, so a PDF from the web has to be saved to Files first.
-- **Userscript:** the start screen explains how to add `highlight.user.js` to the Userscripts app. The script downloads the parts of the dictionary it needs from the same address, so it needs a network. Its highlights are stored by the Userscripts app, apart from those of the web app.
+- **Userscript:** `guide.html` explains step by step how to add `highlight.user.js` to the Userscripts app. The script downloads the parts of the dictionary it needs from the same address, so it needs a network. Its highlights are stored by the Userscripts app, apart from those of the web app.
 
 Raise `VERSION` in `tools/build_web_app.py` with every release; Userscripts updates only to a higher version.
 

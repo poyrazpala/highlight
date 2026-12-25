@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light dark;
+  --background: #e9e9ed;
+  --card: #fafafc;
+  --text: #1d1d1f;
+  --line: rgba(0, 0, 0, .14);
+  --link: #0067d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --background: #1c1c1e; --card: #2c2c2e; --text: #f5f5f7; --line: rgba(255, 255, 255, .18); --link: #4da3ff; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 18px 48px;
+  background: var(--background);
+  color: var(--text);
+  font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  overflow-wrap: break-word;
+}
+a { color: var(--link); }
+h1 { margin: 8px 0; font-size: 30px; line-height: 1.2; }
+h2 { margin: 44px 0 8px; font-size: 24px; line-height: 1.25; }
+h3 { margin: 0; padding-top: 3px; font-size: 18px; line-height: 1.35; }
+p { margin: 8px 0; }
+
+nav a {
+  display: block;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--card);
+  text-decoration: none;
+}
+nav span { display: block; color: var(--text); font-size: 15px; opacity: .75; }
+
+ol { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; }
+ol > li {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 14px 16px 14px 58px;
+  border-radius: 14px;
+  background: var(--card);
+  counter-increment: step;
+}
+ol > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffd640;
+  color: #1d1d1f;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+}
+ul { margin: 8px 0; padding-left: 1.2em; }
+ul li { margin-bottom: 6px; }
+
+.button, .copy button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #0067d6;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tip { padding: 10px 12px; border-radius: 10px; background: rgba(255, 214, 64, .28); font-size: 15px; }
+/* "Uygulamalar › Safari › …", which may break between the names only. */
+.path { display: flex; flex-wrap: wrap; gap: 6px 0; font-weight: 600; }
+.path span:not(:last-child)::after { content: "›"; margin: 0 8px; opacity: .6; }
+.copy { display: flex; align-items: center; gap: 8px; }
+.copy code { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.copy button { flex: none; background: rgba(120, 120, 128, .2); color: inherit; }
+#copied:empty { display: none; }
+
+.picture { display: block; width: 100%; max-width: 380px; height: auto; margin: 12px 0; font: 13px -apple-system, sans-serif; }
+.picture text { fill: var(--text); }
+.picture .strong { font-weight: 700; }
+.picture .screen { fill: var(--background); stroke: var(--line); }
+.picture .bar { fill: var(--card); stroke: var(--line); }
+.picture .line { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.picture .target, .picture .arrow { fill: none; stroke: #e5383b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* The Userscripts window is dark in either mode here, to look the same in every explanation. */
+.picture .panel { fill: #2f3235; }
+.picture .light { fill: #f5f5f7; }
+.picture .dark { fill: #1d1d1f; }
+.picture .found { fill: #f2c94c; }
+.picture .cancel { fill: #55595e; }
+.picture .install { fill: #2f6fdb; }
+
+details { margin-top: 8px; padding: 0 16px; border-radius: 12px; background: var(--card); }
+summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
+details[open] { padding-bottom: 8px; }

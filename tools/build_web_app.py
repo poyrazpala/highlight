@@ -15,7 +15,7 @@ from urllib.parse import quote
 from build_chrome_extension import ROOT, SAFARI, export_dictionary
 
 # Raise with every release: the Userscripts app updates a script only to a higher version.
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 BASE_URL = "https://poyrazpala.github.io/highlight/"
 
 SHARED = ["content.js", "viewer.js", "viewer.css", "licenses.html"]

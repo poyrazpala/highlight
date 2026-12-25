@@ -30,7 +30,10 @@ const globalThis = {
       return PARTS.has(name) ? name : "";
     },
     async load(name) {
-      const { status, responseText } = await GM.xmlHttpRequest({ url: `${BASE}dictionary/${name}.json`, timeout: 15000 });
+      // Userscripts 1.8.6 sends what is left out as the word "undefined", even the method.
+      const { status, responseText } = await GM.xmlHttpRequest({
+        method: "GET", url: `${BASE}dictionary/${name}.json`, user: "", password: "", overrideMimeType: "", timeout: 15000
+      });
       if (status !== 200) throw new Error(`Dictionary part ${name}: HTTP ${status}`);
       return JSON.parse(responseText);
     }

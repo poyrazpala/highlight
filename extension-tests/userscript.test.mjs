@@ -29,8 +29,12 @@ before(async () => {
 });
 after(() => { server.close(); app.remove(); });
 
-/// What the site answers for an address of the userscript.
-function download(url) {
+/// What the site answers to a request of the userscript. As in Userscripts 1.8.6, details that
+/// were left out are sent as the word "undefined".
+function download(details) {
+  const url = String(details.url);
+  for (const name of ["user", "password", "overrideMimeType"]) assert.equal(String(details[name]), "", name);
+  if (String(details.method) !== "GET") return { status: 405, responseText: "" };
   assert.ok(url.startsWith(BASE), url);
   try {
     return { status: 200, responseText: readFileSync(path.join(app.output, url.slice(BASE.length)), "utf8") };
@@ -56,7 +60,7 @@ describe("dictionary in parts", () => {
     const whole = JSON.parse(readFileSync(path.join(app.output, "dictionary.json"), "utf8"));
     const names = /const PARTS = new Set\("([^"]*)"/.exec(script)[1].split(" ");
     const joined = {};
-    for (const name of names) Object.assign(joined, JSON.parse(download(`${BASE}dictionary/${name}.json`).responseText));
+    for (const name of names) Object.assign(joined, JSON.parse(readFileSync(path.join(app.output, `dictionary/${name}.json`), "utf8")));
     assert.deepEqual(joined, whole);
   });
 
@@ -66,7 +70,7 @@ describe("dictionary in parts", () => {
     ));
     // The parts as the script itself finds them: its shim, run with the names it was built with.
     const requests = [];
-    const GM = { xmlHttpRequest: async ({ url }) => { requests.push(url); return download(url); } };
+    const GM = { xmlHttpRequest: async (details) => { requests.push(details.url); return download(details); } };
     const from = script.indexOf("const BASE");
     const source = vm.runInNewContext(
       `(() => {${script.slice(from, script.indexOf("// Dictionary lookups"))}; return globalThis.highlightDictionaryParts; })()`, { GM }
@@ -103,10 +107,7 @@ for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
         if (verb === "set") stored.set(key, value);
         if (verb === "delete") stored.delete(key);
       });
-      await context.exposeFunction("gmDownload", (url) => {
-        if (!online) throw new Error("offline");
-        return download(url);
-      });
+      await context.exposeFunction("gmDownload", (details) => (online ? download(details) : { status: 0, responseText: "" }));
       page = await context.newPage();
       page.errors = [];
       page.on("pageerror", (error) => page.errors.push(error.message));
@@ -117,7 +118,7 @@ for (const [name, engine] of [["WebKit", webkit], ["Chromium", chromium]]) {
         getValue: (key) => window.gmStorage("get", key),
         setValue: (key, value) => window.gmStorage("set", key, value),
         deleteValue: (key) => window.gmStorage("delete", key),
-        xmlHttpRequest: ({ url }) => window.gmDownload(url)
+        xmlHttpRequest: (details) => window.gmDownload(details)
       })`);
     }
 
